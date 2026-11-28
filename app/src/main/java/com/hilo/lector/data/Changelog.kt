@@ -15,6 +15,7 @@ object Changelog {
                 "Calendario de la clase: una fecha sin título ya no repite «Examen · Examen».",
                 "Glosario por autor: todos los nombres de autor con el mismo tamaño de letra.",
                 "Diccionarios: «27 MB» ya no se parte en dos renglones.",
+                "Línea de tiempo: el año de cada entrada se resalta en la oración, así se distingue cuando una oración trae dos fechas.",
             ),
         ),
         Version(

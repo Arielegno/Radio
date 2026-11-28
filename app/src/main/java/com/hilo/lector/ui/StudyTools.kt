@@ -84,6 +84,7 @@ import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -585,7 +586,17 @@ fun TimelineTab(vm: HiloViewModel, book: Book, a: Analysis) {
                     Box(Modifier.padding(top = 14.dp).size(if (same) 6.dp else 11.dp).clip(CircleShape).background(c.accent))
                 }
                 Column(Modifier.weight(1f).padding(start = 8.dp, top = 6.dp, bottom = 6.dp)) {
-                    Text(ev.text, color = c.ink, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
+                    // La fecha de esta entrada resaltada en la oración: si una oración tiene dos años
+                    // (1893 y 1897) sale dos veces, y así se ve cuál toca en cada una
+                    val txt = androidx.compose.ui.text.buildAnnotatedString {
+                        val i = ev.text.indexOf(ev.label, ignoreCase = true)
+                        if (i < 0) append(ev.text) else {
+                            append(ev.text.substring(0, i))
+                            withStyle(androidx.compose.ui.text.SpanStyle(color = c.accent, fontWeight = FontWeight.Bold)) { append(ev.text.substring(i, i + ev.label.length)) }
+                            append(ev.text.substring(i + ev.label.length))
+                        }
+                    }
+                    Text(txt, color = c.ink, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ev.author?.let { Text(it, color = c.muted, fontSize = 12.sp, modifier = Modifier.weight(1f)) } ?: Spacer(Modifier.weight(1f))
                         if (ev.para >= 0) TextButton(onClick = { vm.openAt(book.id, true, ev.para) }) { Text("Ir", fontSize = 13.sp) }

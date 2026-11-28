@@ -134,6 +134,12 @@ data class Quote(val id: Long, val bookId: String, val text: String, val loc: St
 /** Datos del documento para la referencia APA. */
 data class BookRef(val authors: String = "", val year: String = "", val title: String = "", val publisher: String = "", val url: String = "")
 
+/** «1 tarjeta», «2 tarjetas»: el número con la palabra en singular o plural. */
+fun pl(n: Number, one: String, many: String): String {
+    val v = n.toDouble()
+    return "${if (v == Math.floor(v)) n.toLong().toString() else n.toString()} ${if (v == 1.0 || v == -1.0) one else many}"
+}
+
 @Volatile private var todayValue = 0L
 @Volatile private var todayAt = 0L
 
@@ -221,7 +227,7 @@ object Srs {
         return when {
             d == 0 -> "otra vez hoy"
             d == 1 -> "mañana"
-            d < 30 -> "$d días"
+            d < 30 -> "${pl(d, "día", "días")}"
             d < 365 -> "${(d / 30f).roundToInt()} meses"
             else -> "${(d / 365f).roundToInt()} años"
         }

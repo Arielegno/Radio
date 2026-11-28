@@ -1,5 +1,6 @@
 package com.hilo.lector.text
 
+import com.hilo.lector.data.pl
 import java.text.Normalizer
 import kotlin.math.ln
 import kotlin.math.max
@@ -260,7 +261,7 @@ object Smart {
             val right = cs[nb[0].first].label
             val linked = nb.map { cs[it.first].label }.toSet()
             val wrong = cs.filter { it.label !in linked && it.label != cs[i].label }.shuffled(r).map { it.label }.take(3)
-            mc("¿Con cuál de estos conceptos aparece más veces «${cs[i].label}» en tus materiales?", right, wrong, "Aparecen juntos ${nb[0].second} veces en la misma oración.", "relacion")
+            mc("¿Con cuál de estos conceptos aparece más veces «${cs[i].label}» en tus materiales?", right, wrong, "Aparecen juntos ${pl(nb[0].second, "vez", "veces")} en la misma oración.", "relacion")
         }
         // 3. ¿En qué material se trata más? (si hay varios)
         if (titles.size >= 2) for (c in cs.shuffled(r).take(8)) {
@@ -268,7 +269,7 @@ object Smart {
             val top = c.docs.maxByOrNull { it.value } ?: continue
             val right = titles[top.key] ?: continue
             val wrong = titles.filterKeys { it != top.key }.values.shuffled(r).take(3)
-            mc("¿Qué material trata más el concepto «${c.label}»?", right, wrong, "Aparece ${top.value} veces ahí.", "material")
+            mc("¿Qué material trata más el concepto «${c.label}»?", right, wrong, "Aparece ${pl(top.value, "vez", "veces")} ahí.", "material")
         }
         // 4. ¿Qué autor se asocia con este concepto? (si el texto menciona autores)
         val authors = docs.flatMap { it.second.authors }.groupBy { it.name }.mapValues { (_, l) -> l.flatMap { it.conceptLabels }.toSet() }

@@ -2,6 +2,7 @@
 
 package com.hilo.lector.ui
 
+import com.hilo.lector.data.pl
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.QuestionMark
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -653,7 +654,7 @@ private fun TodayCard(due: Int, streak: Int, todayCount: Int, onStart: () -> Uni
                 )
                 Text(
                     if (due == 0) "Crea tarjetas mientras lees: mantén el dedo sobre una palabra o frase."
-                    else max(1, ceil(minOf(due, SESSION) * 0.2).toInt()).let { m -> if (m == 1) "Un minuto para esta ronda." else "Unos $m minutos para esta ronda." },
+                    else max(1, ceil(minOf(due, SESSION) * 0.2).toInt()).let { m -> if (m == 1) "Un minuto para esta ronda." else "Unos ${pl(m, "minuto", "minutos")} para esta ronda." },
                     fontSize = 13.sp, color = c.muted,
                 )
             }
@@ -751,7 +752,7 @@ private fun dueLabel(c: StudyCard): String {
     return when {
         d <= 0 -> "hoy"
         d == 1L -> "mañana"
-        d < 30 -> "en $d días"
+        d < 30 -> "en ${pl(d, "día", "días")}"
         else -> "en ${(d / 30f).roundToInt()} meses"
     }
 }

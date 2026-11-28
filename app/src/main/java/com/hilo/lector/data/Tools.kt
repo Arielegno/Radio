@@ -214,15 +214,15 @@ object Reminders {
             return "tu examen"
         }
         val text = buildString {
-            if (due > 0) append(if (due == 1) "Tienes 1 tarjeta para hoy. Es un minuto." else "Tienes $due tarjetas para hoy. Una ronda de 5 minutos alcanza.")
+            if (due > 0) append(if (due == 1) "Tienes 1 tarjeta para hoy. Es un minuto." else "Tienes ${pl(due, "tarjeta", "tarjetas")} para hoy. Una ronda de 5 minutos alcanza.")
             exams.firstOrNull()?.let { (id, d) ->
                 if (isNotEmpty()) append(" ")
-                append(when (d) { 0L -> "¡Hoy es el examen de «${titleOf(id)}»!"; 1L -> "Mañana es el examen de «${titleOf(id)}»."; else -> "Faltan $d días para el examen de «${titleOf(id)}»." })
+                append(when (d) { 0L -> "¡Hoy es el examen de «${titleOf(id)}»!"; 1L -> "Mañana es el examen de «${titleOf(id)}»."; else -> "Faltan ${pl(d, "día", "días")} para el examen de «${titleOf(id)}»." })
             }
             evs.take(2).forEach { (title, kind, d) ->
                 if (isNotEmpty()) append(" ")
                 val what = if (kind == "examen") "el examen" else "la entrega"
-                append(when (d) { 0L -> "Hoy es $what: $title."; 1L -> "Mañana es $what: $title."; else -> "En $d días es $what: $title." })
+                append(when (d) { 0L -> "Hoy es $what: $title."; 1L -> "Mañana es $what: $title."; else -> "En ${pl(d, "día", "días")} es $what: $title." })
             }
             if (noReading && due == 0) { if (isNotEmpty()) append(" "); append("Hoy todavía no leíste: con 2 minutos mantienes la racha.") }
         }
@@ -315,9 +315,9 @@ class HiloWidget : android.appwidget.AppWidgetProvider() {
                 val evs = Reminders.classEvents(ctx)
                 val min = Reminders.minutesToday(ctx)
                 val v = android.widget.RemoteViews(ctx.packageName, R.layout.widget_hilo)
-                v.setTextViewText(R.id.w_due, when (due) { 0 -> "Al día ✓"; 1 -> "1 tarjeta para hoy"; else -> "$due tarjetas para hoy" })
-                val next = evs.firstOrNull()?.let { (t, k, d) -> (if (k == "examen") "Examen" else "Entrega") + ": " + t + when (d) { 0L -> " · hoy"; 1L -> " · mañana"; else -> " · en $d días" } }
-                    ?: exams.firstOrNull()?.let { (_, d) -> "Examen " + when (d) { 0L -> "hoy"; 1L -> "mañana"; else -> "en $d días" } }
+                v.setTextViewText(R.id.w_due, when (due) { 0 -> "Al día ✓"; 1 -> "1 tarjeta para hoy"; else -> "${pl(due, "tarjeta", "tarjetas")} para hoy" })
+                val next = evs.firstOrNull()?.let { (t, k, d) -> (if (k == "examen") "Examen" else "Entrega") + ": " + t + when (d) { 0L -> " · hoy"; 1L -> " · mañana"; else -> " · en ${pl(d, "día", "días")}" } }
+                    ?: exams.firstOrNull()?.let { (_, d) -> "Examen " + when (d) { 0L -> "hoy"; 1L -> "mañana"; else -> "en ${pl(d, "día", "días")}" } }
                     ?: if (min > 0) "Hoy leíste $min min" else "Hoy todavía no leíste"
                 v.setTextViewText(R.id.w_next, next)
                 v.setTextViewText(R.id.w_streak, if (min > 0) "🔥 $min min" else "")

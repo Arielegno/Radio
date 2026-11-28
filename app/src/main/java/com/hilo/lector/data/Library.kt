@@ -311,6 +311,7 @@ class LibraryRepo(private val ctx: Context) {
             ignoreSp.edit().putBoolean("buscado", true).apply()
             if (found.isEmpty()) return@withContext 0
             _books.value = found + _books.value
+            // La primera búsqueda no marca nada como «nuevo»: devuelve negativo para avisar distinto
             save()
             // Portadas, páginas, títulos y autores, de a poco
             for (b in found) {
@@ -330,7 +331,7 @@ class LibraryRepo(private val ctx: Context) {
                     }
                 }
             }
-            found.size
+            if (firstScan) -found.size else found.size
         }
     }
 

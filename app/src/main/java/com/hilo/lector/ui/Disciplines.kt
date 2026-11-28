@@ -2,6 +2,7 @@
 
 package com.hilo.lector.ui
 
+import com.hilo.lector.data.pl
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -176,12 +177,12 @@ private fun DeadlineCalc(vm: HiloViewModel, a: Analysis?, onClose: () -> Unit) {
             Panel {
                 Text("Vence: ${dayLabel(r.end.toEpochDay())} de ${r.end.year}", fontFamily = Fonts.display, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = c.ink)
                 val left = r.end.toEpochDay() - LocalDate.now().toEpochDay()
-                Text(if (left >= 0) "Faltan $left días desde hoy." else "Venció hace ${-left} días.", color = if (left in 0..3) c.lines[0] else c.muted, fontSize = 14.sp)
+                Text(if (left >= 0) "Faltan ${pl(left, "día", "días")} desde hoy." else "Venció hace ${pl(-left, "día", "días")}.", color = if (left in 0..3) c.lines[0] else c.muted, fontSize = 14.sp)
                 if (r.skipped.isNotEmpty()) {
                     Label("Días que no se cuentan")
                     r.skipped.filter { !it.second.startsWith("fin de semana") }.take(10).forEach { (d, why) -> Text("• ${dayLabel(d.toEpochDay())}: $why", color = c.ink, fontSize = 13.sp) }
                     val weekends = r.skipped.count { it.second.startsWith("fin de semana") }
-                    if (weekends > 0) Text("• $weekends días de fin de semana", color = c.ink, fontSize = 13.sp)
+                    if (weekends > 0) Text("• ${pl(weekends, "día", "días")} de fin de semana", color = c.ink, fontSize = 13.sp)
                 }
                 // Guardar el vencimiento en el calendario de una clase: el recordatorio diario lo avisa en la semana
                 var naming by remember { mutableStateOf(false) }
@@ -580,7 +581,7 @@ fun SocioAuthors(vm: HiloViewModel, a: Analysis?) {
                 vm.study.add(StudyCard(vm.study.newId(), "", "qa", "¿Qué entiende ${au.name} por sociedad y cómo cambia?", au.society + "\n" + au.change, source = "Autores", due = today(), created = System.currentTimeMillis()))
                 vm.study.add(StudyCard(vm.study.newId(), "", "qa", "Conceptos centrales de ${au.name}", au.concepts, source = "Autores", due = today(), created = System.currentTimeMillis()))
             }
-            vm.toast = "Creé ${chosen.size * 2} tarjetas de autores."
+            vm.toast = "Creé ${pl(chosen.size * 2, "tarjeta", "tarjetas")} de autores."
         }) { Text("Tarjetas") }
     }
     AuthorGlossary(vm, a, chosen)
@@ -642,7 +643,7 @@ private fun AuthorGlossary(vm: HiloViewModel, a: Analysis?, chosen: List<com.hil
         ) {
             // Palabras largas («racionalización») en letra algo menor, para que no se corten a la mitad
             Text(r.concept, color = c.accent, fontSize = if (r.concept.split(' ').maxOf { it.length } > 11) 11.sp else 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(0.3f))
-            r.authorName.substringAfterLast(' ').let { n -> Text(n, color = c.ink, fontSize = if (n.length > 7) 11.sp else 13.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(0.22f)) }
+            r.authorName.substringAfterLast(' ').let { n -> Text(n, color = c.ink, fontSize = if (n.length > 10) 11.sp else 12.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(0.22f)) }
             Column(Modifier.weight(0.48f)) {
                 if (r.meaning.isBlank()) Text("Tocar para escribir", color = c.muted, fontSize = 13.sp)
                 else Text(r.meaning, color = c.ink, fontSize = 13.sp, maxLines = 5, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -660,7 +661,7 @@ private fun AuthorGlossary(vm: HiloViewModel, a: Analysis?, chosen: List<com.hil
         TextButton(onClick = {
             val filled = rows.filter { it.meaning.isNotBlank() }
             filled.forEach { r -> vm.study.add(StudyCard(vm.study.newId(), "", "qa", "¿Qué significa «${r.concept}» para ${r.authorName}?", r.meaning, source = "Glosario por autor", due = today(), created = System.currentTimeMillis())) }
-            vm.toast = if (filled.isEmpty()) "Primero completa alguna definición." else "Creé ${filled.size} tarjetas."
+            vm.toast = if (filled.isEmpty()) "Primero completa alguna definición." else "Creé ${pl(filled.size, "tarjeta", "tarjetas")}."
         }) { Text("Tarjetas") }
     }
     edit?.let { r ->

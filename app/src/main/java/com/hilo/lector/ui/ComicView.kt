@@ -1,5 +1,6 @@
 package com.hilo.lector.ui
 
+import com.hilo.lector.data.pl
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -60,7 +61,7 @@ fun ComicView(vm: HiloViewModel, book: Book, s: ReaderSettings, mode: ReadMode, 
         value = withContext(Dispatchers.IO) {
             runCatching {
                 if (Comic.isRarFile(file)) {
-                    Comic.extractRar(file, File(ctx.cacheDir, "comics/${book.id}")) { n, t -> prog = "Preparando $n de $t páginas…" }.map { it.path }
+                    Comic.extractRar(file, File(ctx.cacheDir, "comics/${book.id}")) { n, t -> prog = "Preparando $n de ${pl(t, "página", "páginas")}…" }.map { it.path }
                 } else Comic.pages(file)
             }.getOrDefault(emptyList())
         }

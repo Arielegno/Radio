@@ -1,5 +1,6 @@
 package com.hilo.lector.ui
 
+import com.hilo.lector.data.pl
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -336,7 +337,7 @@ fun AdhdSheet(
             // ---------- Motivación ----------
             AdhdGroup("Motivación")
             val st = Adhd.streak(vm)
-            AdhdRow(vm, "Racha amable", "${st.days} ${if (st.days == 1) "día" else "días"} seguidos · te quedan ${st.restLeft} días de descanso esta semana.", "racha") {}
+            AdhdRow(vm, "Racha amable", "${st.days} ${if (st.days == 1) "día" else "días"} seguidos · te quedan ${pl(st.restLeft, "día", "días")} de descanso esta semana.", "racha") {}
             StreakDots(st)
         }
     }
@@ -490,7 +491,7 @@ fun CheckCard(vm: HiloViewModel, bookId: String, ideas: List<String>, onReread: 
 @Composable
 fun HyperCard(vm: HiloViewModel, minutes: Int, onSnooze: () -> Unit, onClose: () -> Unit) {
     val c = LocalHilo.current
-    FloatCard("Llevas $minutes minutos seguidos", onClose) {
+    FloatCard("Llevas ${pl(minutes, "minuto seguido", "minutos seguidos")}", onClose) {
         Text("¡Qué buena concentración! Tu cerebro rinde más si descansa un poco: toma agua, mira lejos y estírate.", color = c.ink, fontSize = 15.sp, lineHeight = 21.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onSnooze) { Text("Sigo 30 min más", color = c.ink) }
@@ -726,9 +727,9 @@ fun FriendDialog(vm: HiloViewModel, onDismiss: () -> Unit) {
         },
         confirmButton = {
             Button(onClick = {
-                val msg = "📚 ¿Leemos juntos? Empiezo a leer a las ${start.format(fmt)} durante $min minutos. Tú también lee lo tuyo y al final nos contamos cómo nos fue."
+                val msg = "📚 ¿Leemos juntos? Empiezo a leer a las ${start.format(fmt)} durante ${pl(min, "minuto", "minutos")}. Tú también lee lo tuyo y al final nos contamos cómo nos fue."
                 share(ctx, msg)
-                vm.friendDone = "✅ ¡Terminé mis $min minutos de lectura! ¿Cómo te fue a ti?"
+                vm.friendDone = "✅ ¡Terminé mis ${pl(min, "minuto", "minutos")} de lectura! ¿Cómo te fue a ti?"
                 if (wait == 0) vm.timer.start(min)
                 else {
                     vm.toast = "El temporizador empieza solo a las ${start.format(fmt)}."
@@ -752,7 +753,7 @@ fun agoText(ms: Long): String {
         d <= 0 -> if (h <= 1) "hace un rato" else "hace $h horas"
         d == 1 -> "ayer"
         d < 7 -> "el ${DAY_NAMES[java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).dayOfWeek.value - 1]}"
-        d < 60 -> "hace $d días"
+        d < 60 -> "hace ${pl(d, "día", "días")}"
         d < 730 -> "hace ${d / 30} meses"
         else -> "hace más de un año"
     }

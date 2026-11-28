@@ -1,5 +1,6 @@
 package com.hilo.lector.ui
 
+import com.hilo.lector.data.pl
 import android.app.Activity
 import android.content.Context
 import androidx.compose.foundation.horizontalScroll
@@ -273,7 +274,7 @@ fun ReaderScreen(vm: HiloViewModel, bookId: String) {
                 val before = Adhd.minutes(vm)
                 val n = Adhd.addMinute(vm)
                 val goal = vm.settings.value.goalMin
-                if (before < goal && n >= goal) vm.celebrate = "🎉 ¡Meta de hoy cumplida! $n minutos"
+                if (before < goal && n >= goal) vm.celebrate = "🎉 ¡Meta de hoy cumplida! ${pl(n, "minuto", "minutos")}"
                 Adhd.learnSpeed(vm, book.id, bridge.unit, bridge.position - lastPos)
                 cont++
                 val hm = vm.settings.value.hyperMin

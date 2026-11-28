@@ -844,13 +844,19 @@ private fun ApaTool(vm: HiloViewModel) {
     OutlinedTextField(doi, { doi = it }, label = { Text("DOI o URL (opcional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
     val ref = apaRef(kind, authors, year, title, where, vol, issue, pages, doi, eds, book)
     val cite = apaCite(authors, year)
+    // Sin autor ni título no hay referencia que mostrar (antes salía «(s.f.). .»)
+    val empty = authors.isBlank() && title.isBlank()
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Referencia", color = c.muted, fontSize = 12.sp)
-        Text(ref, color = c.ink, fontSize = 15.sp, lineHeight = 22.sp)
-        Text("Cita en el texto", color = c.muted, fontSize = 12.sp)
-        Text(cite, color = c.ink, fontSize = 15.sp)
+        if (empty) {
+            Text("Escribe al menos el autor y el título: aquí se arma la referencia mientras completas.", color = c.muted, fontSize = 14.sp)
+        } else {
+            Text("Referencia", color = c.muted, fontSize = 12.sp)
+            Text(ref, color = c.ink, fontSize = 15.sp, lineHeight = 22.sp)
+            Text("Cita en el texto", color = c.muted, fontSize = 12.sp)
+            Text(cite, color = c.ink, fontSize = 15.sp)
+        }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (!empty) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { copyText(ctx, ref.toString()); vm.toast = "Referencia copiada." }, colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.accentInk)) { Text("Copiar referencia") }
         OutlinedButton(onClick = { copyText(ctx, cite); vm.toast = "Cita copiada." }) { Text("Copiar cita", color = c.ink) }
     }

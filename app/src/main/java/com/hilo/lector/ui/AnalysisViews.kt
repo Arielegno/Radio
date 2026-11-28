@@ -2,6 +2,7 @@
 
 package com.hilo.lector.ui
 
+import com.hilo.lector.data.pl
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.Switch
 import androidx.compose.material.icons.rounded.Visibility
@@ -338,7 +339,7 @@ fun WordsTab(vm: HiloViewModel, book: Book, a: Analysis, onCard: (StudyCard) -> 
                         Text(term.label, fontFamily = Fonts.display, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = c.ink)
                         val also = merged.filterValues { it == term.key }.keys
                         Text(
-                            "${term.count} veces · ${"%.2f".format(pct)} % del texto" + (if (rank > 0 && !term.phrase) " · puesto $rank" else "") +
+                            "${pl(term.count, "vez", "veces")} · ${"%.2f".format(pct)} % del texto" + (if (rank > 0 && !term.phrase) " · puesto $rank" else "") +
                                 (if (term.key in a.common) " · palabra común" else "") + (if (also.isNotEmpty()) " · incluye: ${also.joinToString(", ")}" else ""),
                             color = c.muted, fontSize = 13.sp,
                         )
@@ -742,7 +743,7 @@ fun ConceptMapTab(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(t.label, fontFamily = Fonts.display, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = c.ink, modifier = Modifier.weight(1f))
-                    Text("${t.count} veces", color = c.accent, fontWeight = FontWeight.Bold)
+                    Text("${pl(t.count, "vez", "veces")}", color = c.accent, fontWeight = FontWeight.Bold)
                 }
                 if (neighbors.isNotEmpty()) {
                     Label("Relacionado con")
@@ -758,7 +759,7 @@ fun ConceptMapTab(
                 }
                 Text(
                     "${"%.1f".format(t.count * 100f / max(1, a.totalWords))} % de las ${"%,d".format(a.totalWords).replace(',', '.')} palabras del documento" +
-                        (if (neighbors.isNotEmpty()) " · aparece junto a ${neighbors.size} conceptos" else ""),
+                        (if (neighbors.isNotEmpty()) " · aparece junto a ${pl(neighbors.size, "concepto", "conceptos")}" else ""),
                     color = c.muted, fontSize = 13.sp,
                 )
                 LookupRow(t.label, vm.study.langs[book.id].orEmpty())
@@ -881,7 +882,7 @@ fun GlossaryTab(vm: HiloViewModel, book: Book, a: Analysis) {
                             val q = "¿Qué es «${g.term}»?"
                             if (q !in have && g.definition.isNotBlank()) { saveCard(vm, book, "qa", q, g.definition, g.para); n++ }
                         }
-                        vm.toast = if (n == 0) "Ya tenías todas en tarjetas." else "Creé $n tarjetas."
+                        vm.toast = if (n == 0) "Ya tenías todas en tarjetas." else "Creé ${pl(n, "tarjeta", "tarjetas")}."
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.accentInk),
                 ) { Text("Pasar todo a tarjetas") }
@@ -1012,7 +1013,7 @@ private fun ChapterCard(
             }
             Column(Modifier.weight(1f)) {
                 Text(g.chapter.title, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("≈ ${max(1, g.words / 200)} min de lectura · ${g.questions.size} preguntas", color = c.muted, fontSize = 12.sp)
+                Text("≈ ${max(1, g.words / 200)} min de lectura · ${pl(g.questions.size, "pregunta", "preguntas")}", color = c.muted, fontSize = 12.sp)
             }
             Text(if (expanded) "▲" else "▼", color = c.muted)
         }
@@ -1040,10 +1041,10 @@ private fun ChapterCard(
                     Button(
                         onClick = { onPractice(g.chapter.title, g.questions) },
                         colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.accentInk),
-                    ) { Text("Practicar ${g.questions.size} preguntas") }
+                    ) { Text("Practicar ${pl(g.questions.size, "pregunta", "preguntas")}") }
                     OutlinedButton(onClick = {
                         g.questions.forEach { questionCard(vm, book, it) }
-                        vm.toast = "Agregué ${g.questions.size} tarjetas."
+                        vm.toast = "Agregué ${pl(g.questions.size, "tarjeta", "tarjetas")}."
                     }) { Text("A tarjetas", color = c.ink) }
                 }
                 OutlinedButton(onClick = {
@@ -1078,7 +1079,7 @@ fun QuizOverlay(vm: HiloViewModel, book: Book, title: String, qs: List<Question>
                     Spacer(Modifier.height(20.dp))
                     if (missed.isNotEmpty()) {
                         Button(
-                            onClick = { missed.forEach { questionCard(vm, book, it) }; vm.toast = "Guardé ${missed.size} tarjetas para repasar."; onClose() },
+                            onClick = { missed.forEach { questionCard(vm, book, it) }; vm.toast = "Guardé ${pl(missed.size, "tarjeta", "tarjetas")} para repasar."; onClose() },
                             colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.accentInk),
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                         ) { Text("Guardar las que no sabía como tarjetas") }

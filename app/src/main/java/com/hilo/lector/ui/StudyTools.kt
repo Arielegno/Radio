@@ -2,6 +2,7 @@
 
 package com.hilo.lector.ui
 
+import com.hilo.lector.data.pl
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -320,7 +321,7 @@ fun LawTab(vm: HiloViewModel, book: Book, a: Analysis) {
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            "Encontré ${law.articles.size} artículos. Toca uno para leerlo, ver a qué artículos remite y crear su tarjeta.",
+            "Encontré ${pl(law.articles.size, "artículo", "artículos")}. Toca uno para leerlo, ver a qué artículos remite y crear su tarjeta.",
             color = c.muted, fontSize = 13.sp,
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -354,7 +355,7 @@ fun LawTab(vm: HiloViewModel, book: Book, a: Analysis) {
         AlertDialog(
             onDismissRequest = { confirmAll = null },
             containerColor = c.surface,
-            title = { Text("¿${list.size} tarjetas?") },
+            title = { Text("¿${pl(list.size, "tarjeta", "tarjetas")}?") },
             text = { Text("Son muchas para empezar. Te conviene crear las de un título o capítulo a la vez y repasar en rondas cortas.", color = c.ink) },
             confirmButton = { TextButton(onClick = { makeCards(list); confirmAll = null }) { Text("Crear igual") } },
             dismissButton = { TextButton(onClick = { confirmAll = null }) { Text("Mejor no") } },
@@ -381,7 +382,7 @@ fun DeadlinesTab(vm: HiloViewModel, book: Book, a: Analysis) {
         return true
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("${list.size} plazos encontrados en el texto. Repásalos como tarjetas para completar: se oculta el plazo.", color = c.muted, fontSize = 13.sp)
+        Text("${pl(list.size, "plazo encontrado", "plazos encontrados")} en el texto. Repásalos como tarjetas para completar: se oculta el plazo.", color = c.muted, fontSize = 13.sp)
         OutlinedButton(onClick = {
             val have = vm.study.cards.filter { it.bookId == book.id }.map { it.front }.toHashSet()
             val add = list.filter { have.add(it.sentence.replace(it.amount, "[ … ]")) }.map { d ->
@@ -390,7 +391,7 @@ fun DeadlinesTab(vm: HiloViewModel, book: Book, a: Analysis) {
                     due = today(), created = System.currentTimeMillis())
             }
             vm.study.addAll(add)
-            vm.toast = if (add.isEmpty()) "Ya estaban todas." else "Creé ${add.size} tarjetas de plazos."
+            vm.toast = if (add.isEmpty()) "Ya estaban todas." else "Creé ${pl(add.size, "tarjeta", "tarjetas")} de plazos."
         }) {
             Text("Pasar todos a tarjetas", color = c.ink)
         }
@@ -737,7 +738,7 @@ fun FichaEditor(vm: HiloViewModel, book: Book, a: Analysis?, start: Ficha, onClo
                                 source = "ficha", due = today(), created = System.currentTimeMillis()))
                             n++
                         }
-                        vm.toast = if (n == 0) "Completa algún campo primero." else "Creé $n tarjetas con la ficha."
+                        vm.toast = if (n == 0) "Completa algún campo primero." else "Creé ${pl(n, "tarjeta", "tarjetas")} con la ficha."
                     }) { Text("Pasar a tarjetas", color = c.ink) }
                     if (start.id != 0L) TextButton(onClick = { confirmDelete = true }) { Text("Borrar ficha", color = c.lines[0]) }
                 }
@@ -997,7 +998,7 @@ fun ExamCard(vm: HiloViewModel, book: Book, a: Analysis?) {
                 Icon(Icons.Rounded.Event, null, tint = if (days <= 3) c.lines[0] else c.accent)
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Text(
-                        when (days) { 0 -> "¡El examen es hoy!"; 1 -> "El examen es mañana"; else -> "Examen en $days días" },
+                        when (days) { 0 -> "¡El examen es hoy!"; 1 -> "El examen es mañana"; else -> "Examen en ${pl(days, "día", "días")}" },
                         fontFamily = Fonts.display, fontWeight = FontWeight.Bold, fontSize = 19.sp, color = c.ink,
                     )
                     Text(dayLabel(ex), color = c.muted, fontSize = 13.sp)
@@ -1093,7 +1094,7 @@ fun CrossMapView(vm: HiloViewModel, onOpenDeck: (String) -> Unit) {
                 Text(t.label, fontFamily = Fonts.display, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = c.ink)
                 if (t.key.startsWith("#doc")) {
                     val di = t.key.removePrefix("#doc").toInt()
-                    Text("Comparte ${neighbors.size} conceptos con tus otros documentos.", color = c.muted, fontSize = 13.sp)
+                    Text("Comparte ${pl(neighbors.size, "concepto", "conceptos")} con tus otros documentos.", color = c.muted, fontSize = 13.sp)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         neighbors.forEach { j -> Pill(d.analysis.mapTerms[j].label) { select(j) } }
                     }
@@ -1174,7 +1175,7 @@ fun HubTools(vm: HiloViewModel, onCrossMap: () -> Unit, onDeck: (String) -> Unit
                         Text(b.title, color = c.ink, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(dayLabel(day), color = c.muted, fontSize = 12.sp)
                     }
-                    Text(when (d) { 0 -> "hoy"; 1 -> "mañana"; else -> "en $d días" }, color = c.accent, fontWeight = FontWeight.Bold)
+                    Text(when (d) { 0 -> "hoy"; 1 -> "mañana"; else -> "en ${pl(d, "día", "días")}" }, color = c.accent, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1211,7 +1212,7 @@ fun HubTools(vm: HiloViewModel, onCrossMap: () -> Unit, onDeck: (String) -> Unit
                 if (cards.isEmpty()) vm.toast = "Todavía no tienes tarjetas."
                 else runCatching { AnkiExport.share(ctx, AnkiExport.file(ctx, cards, { id -> books.firstOrNull { it.id == id }?.title ?: "Hilo" }, "Hilo_tarjetas")) }
                     .onFailure { vm.toast = "No pude crear el archivo." }
-            }) { Text(if (vm.study.cards.size == 1) "Exportar 1 tarjeta" else "Exportar ${vm.study.cards.size} tarjetas", color = c.ink) }
+            }) { Text(if (vm.study.cards.size == 1) "Exportar 1 tarjeta" else "Exportar ${pl(vm.study.cards.size, "tarjeta", "tarjetas")}", color = c.ink) }
         }
         Panel {
             Text("Copia de seguridad", fontWeight = FontWeight.Bold, color = c.ink, fontSize = 16.sp)

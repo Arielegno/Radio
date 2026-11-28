@@ -1,5 +1,6 @@
 package com.hilo.lector
 
+import com.hilo.lector.data.pl
 import android.app.Application
 import android.content.Context
 import android.media.AudioManager
@@ -148,7 +149,7 @@ class HiloViewModel(app: Application) : AndroidViewModel(app) {
             Analyzer.timing = { st, ms -> android.util.Log.i("HiloPerf", "análisis $st: $ms ms") }
             Analyzer.analyze(paras, removed, tune)
         }
-        android.util.Log.i("HiloPerf", "análisis total: texto ${t1 - t0} ms + análisis ${System.currentTimeMillis() - t1} ms (${a.totalWords} palabras)")
+        android.util.Log.i("HiloPerf", "análisis total: texto ${t1 - t0} ms + análisis ${System.currentTimeMillis() - t1} ms (${pl(a.totalWords, "palabra", "palabras")})")
         analyses[book.id] = key to a
         val stamp = withContext(Dispatchers.IO) { analysisStamp(book, key) }
         Hilo.scope.launch(Dispatchers.IO) { saveAnalysis(book.id, stamp, a) }
@@ -209,7 +210,12 @@ class HiloViewModel(app: Application) : AndroidViewModel(app) {
             if (!quiet) busy = "Buscando documentos en el celular…"
             val n = runCatching { repo.scanDevice() }.getOrDefault(0)
             busy = null
-            if (n > 0) newFound = n else if (!quiet) toast = "No hay documentos nuevos."
+            when {
+                n > 0 -> newFound = n
+                // Primera búsqueda: se agregan a la biblioteca, pero no se marcan como «nuevos»
+                n < 0 -> toast = if (n == -1) "Agregué 1 documento que encontré en el celular." else "Agregué ${pl(-n, "documento", "documentos")} que encontré en el celular."
+                !quiet -> toast = "No hay documentos nuevos."
+            }
         }
     }
 
@@ -338,7 +344,7 @@ class HiloViewModel(app: Application) : AndroidViewModel(app) {
             busy = null
             r.onSuccess { res ->
                 study.addAll(res.cards)
-                toast = if (res.cards.isEmpty()) "El mazo no tenía tarjetas." else "Importé ${res.cards.size} tarjetas al mazo «${res.deck}»."
+                toast = if (res.cards.isEmpty()) "El mazo no tenía tarjetas." else "Importé ${pl(res.cards.size, "tarjeta", "tarjetas")} al mazo «${res.deck}»."
             }.onFailure { e ->
                 toast = if (e.message == "nuevo") "Ese mazo viene en el formato nuevo de Anki. En Anki, al exportar, marca «Compatibilidad con versiones anteriores» y vuelve a intentarlo."
                 else "No pude leer ese mazo. Usa un archivo .apkg o .txt exportado desde Anki."
@@ -393,7 +399,7 @@ class HiloViewModel(app: Application) : AndroidViewModel(app) {
         if (repo.folders().isNotEmpty()) {
             viewModelScope.launch {
                 val n = runCatching { repo.scanFolders() }.getOrDefault(0)
-                if (n > 0) toast = if (n == 1) "1 documento nuevo en tus carpetas." else "$n documentos nuevos en tus carpetas."
+                if (n > 0) toast = if (n == 1) "1 documento nuevo en tus carpetas." else "${pl(n, "documento nuevo", "documentos nuevos")} en tus carpetas."
             }
         }
     }
@@ -407,7 +413,7 @@ class HiloViewModel(app: Application) : AndroidViewModel(app) {
             toast = when (n) {
                 0 -> "No encontré documentos nuevos en esa carpeta."
                 1 -> "Agregué 1 documento."
-                else -> "Agregué $n documentos."
+                else -> "Agregué ${pl(n, "documento", "documentos")}."
             }
         }
     }
@@ -435,7 +441,7 @@ class HiloViewModel(app: Application) : AndroidViewModel(app) {
                 when {
                     list.isEmpty() -> toast = "No encontré nada que abrir."
                     list.size == 1 -> open(list[0])
-                    else -> toast = "Agregué ${list.size} libros."
+                    else -> toast = "Agregué ${pl(list.size, "libro", "libros")}."
                 }
             }.onFailure {
                 toast = if (it.message == "Formato no compatible")

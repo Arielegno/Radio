@@ -1,5 +1,6 @@
 package com.hilo.lector
 
+import com.hilo.lector.data.pl
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -255,9 +256,9 @@ fun HiloRoot(vm: HiloViewModel) {
             text = {
                 Text(
                     if (wasBreak) "¿Seguimos con otro bloque de lectura?"
-                    else "${vm.timer.minutes} minutos de lectura. Hoy llevas ${today.sessions} " +
+                    else "${pl(vm.timer.minutes, "minuto", "minutos")} de lectura. Hoy llevas ${today.sessions} " +
                         (if (today.sessions == 1) "sesión" else "sesiones") +
-                        " y ${today.pages} páginas. Levántate, estírate y toma agua."
+                        " y ${pl(today.pages, "página", "páginas")}. Levántate, estírate y toma agua."
                 )
             },
             confirmButton = {

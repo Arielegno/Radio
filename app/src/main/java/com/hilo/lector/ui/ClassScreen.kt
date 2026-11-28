@@ -1,5 +1,6 @@
 package com.hilo.lector.ui
 
+import com.hilo.lector.data.pl
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.Manifest
 import android.app.DatePickerDialog
@@ -132,7 +133,7 @@ private val DAY_FMT = DateTimeFormatter.ofPattern("EEE d 'de' MMM", Locale("es")
 private fun dayText(d: Long) = LocalDate.ofEpochDay(d).format(DAY_FMT).replaceFirstChar { it.uppercase() }
 private fun inDays(d: Long): String = when (val n = (d - today()).toInt()) {
     0 -> "hoy"; 1 -> "mañana"; -1 -> "ayer"
-    else -> if (n > 0) "en $n días" else "hace ${-n} días"
+    else -> if (n > 0) "en ${pl(n, "día", "días")}" else "hace ${pl(-n, "día", "días")}"
 }
 
 // =====================================================================
@@ -223,7 +224,7 @@ private fun ClassCard(vm: HiloViewModel, cl: Clase, onOpen: () -> Unit) {
             Text(
                 listOfNotNull(
                     if (cl.isArea) com.hilo.lector.data.FIELDS.firstOrNull { it.first == cl.field }?.second else cl.teacher.takeIf { it.isNotBlank() },
-                    "${books.size} ${if (books.size == 1) "material" else "materiales"}", if (due > 0) "$due tarjetas para hoy" else null,
+                    "${books.size} ${if (books.size == 1) "material" else "materiales"}", if (due > 0) "${pl(due, "tarjeta", "tarjetas")} para hoy" else null,
                 ).joinToString(" · "),
                 color = c.muted, fontSize = 13.sp, maxLines = 1,
             )
@@ -590,7 +591,7 @@ private fun ClassMapTab(vm: HiloViewModel, cl: Clase, books: List<Book>, docs: L
     LazyColumn(TABLET_WIDTH, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text(
-                "${g.concepts.size} conceptos de ${docs.size} ${if (docs.size == 1) "material" else "materiales"}, agrupados en ${g.topics.size} temas. " +
+                "${pl(g.concepts.size, "concepto", "conceptos")} de ${docs.size} ${if (docs.size == 1) "material" else "materiales"}, agrupados en ${pl(g.topics.size, "tema", "temas")}. " +
                     "El número es cuántas veces aparece; las líneas unen los que salen en la misma oración. Pellizca para acercar y toca un concepto.",
                 color = c.muted, fontSize = 13.sp,
             )
@@ -667,12 +668,12 @@ private fun ConceptPanel(vm: HiloViewModel, cl: Clase, books: List<Book>, docs: 
     val marks = vm.study.marks.filter { it.bookId in cl.books && Smart.matches(it.text, listOf(cc.label)) }.take(4)
     val cards = vm.study.cards.filter { (it.bookId in cl.books || it.bookId == "clase:${cl.id}") && Smart.matches(it.front + " " + it.back, listOf(cc.label)) }
     SectionCard(cc.label, topicColor(cc.topic)) {
-        Text("${cc.total} veces en total · tema: ${g.topics.getOrNull(cc.topic)?.name.orEmpty()}", color = c.muted, fontSize = 13.sp)
+        Text("${pl(cc.total, "vez", "veces")} en total · tema: ${g.topics.getOrNull(cc.topic)?.name.orEmpty()}", color = c.muted, fontSize = 13.sp)
         Text("En tus materiales", color = c.ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         cc.docs.entries.sortedByDescending { it.value }.forEach { (bid, n) ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { vm.openStudy(bid) }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(titles[bid] ?: "", color = c.ink, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Text("$n veces", color = c.muted, fontSize = 13.sp)
+                Text("${pl(n, "vez", "veces")}", color = c.muted, fontSize = 13.sp)
             }
         }
         if (defs.isNotEmpty()) {
@@ -707,7 +708,7 @@ private fun ConceptPanel(vm: HiloViewModel, cl: Clase, books: List<Book>, docs: 
                 vm.study.add(StudyCard(vm.study.newId(), d?.bookId ?: "clase:${cl.id}", "qa", "¿Qué es «${cc.label}»?", d?.definition ?: "(escribe la respuesta)", source = cl.name, due = today(), created = System.currentTimeMillis()))
                 vm.toast = "Tarjeta creada."
             }) { Text("Crear tarjeta", color = c.ink) }
-            Text(if (cards.isEmpty()) "Sin tarjetas aún" else "${cards.size} tarjetas", color = c.muted, fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterVertically))
+            Text(if (cards.isEmpty()) "Sin tarjetas aún" else "${pl(cards.size, "tarjeta", "tarjetas")}", color = c.muted, fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterVertically))
         }
     }
 }
@@ -840,7 +841,7 @@ private fun ClassStudyTab(vm: HiloViewModel, cl: Clase, books: List<Book>, docs:
     LazyColumn(TABLET_WIDTH, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             SectionCard("Mazo de la clase") {
-                Text("${cards.size} tarjetas de todos los materiales · ${due.size} para hoy", color = c.muted, fontSize = 14.sp)
+                Text("${pl(cards.size, "tarjeta", "tarjetas")} de todos los materiales · ${due.size} para hoy", color = c.muted, fontSize = 14.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
                         if (due.isEmpty()) vm.toast = "No hay tarjetas pendientes en esta clase."
@@ -871,7 +872,7 @@ private fun ClassStudyTab(vm: HiloViewModel, cl: Clase, books: List<Book>, docs:
                         Box(Modifier.size(14.dp).clip(CircleShape).background(dot))
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
                             Text(t.name, color = c.ink, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${tc.size} tarjetas · $txt", color = c.muted, fontSize = 12.sp)
+                            Text("${pl(tc.size, "tarjeta", "tarjetas")} · $txt", color = c.muted, fontSize = 12.sp)
                         }
                         if (tc.isEmpty()) TextButton(onClick = {
                             var n = 0
@@ -881,7 +882,7 @@ private fun ClassStudyTab(vm: HiloViewModel, cl: Clase, books: List<Book>, docs:
                                 vm.study.add(StudyCard(vm.study.newId(), d.bookId, "qa", "¿Qué es «${g.concepts[i].label}»?", d.definition, source = cl.name, due = today(), created = System.currentTimeMillis()))
                                 n++
                             }
-                            vm.toast = if (n == 0) "No encontré definiciones en este tema: crea tarjetas desde el texto." else "Creé $n tarjetas de este tema."
+                            vm.toast = if (n == 0) "No encontré definiciones en este tema: crea tarjetas desde el texto." else "Creé ${pl(n, "tarjeta", "tarjetas")} de este tema."
                         }) { Text("Crear") }
                     }
                 }
@@ -973,7 +974,7 @@ private fun ClassQuiz(vm: HiloViewModel, cl: Clase, qs: List<Quiz>, onClose: () 
                     Text(if (right * 10 >= qs.size * 8) "¡Muy bien preparado!" else if (right * 2 >= qs.size) "Vas bien. Repasa lo que fallaste." else "Conviene repasar los temas en rojo de «Cómo vas en cada tema».", color = c.muted)
                     if (wrong.isNotEmpty()) TextButton(onClick = {
                         wrong.forEach { q -> vm.study.add(StudyCard(vm.study.newId(), "clase:${cl.id}", "qa", q.prompt, q.options[q.answer], context = q.explain, source = cl.name, due = today(), created = System.currentTimeMillis())) }
-                        vm.toast = "Creé ${wrong.size} tarjetas con lo que fallaste."; onClose()
+                        vm.toast = "Creé ${pl(wrong.size, "tarjeta", "tarjetas")} con lo que fallaste."; onClose()
                     }) { Text("Pasar las falladas a tarjetas") }
                 }
             }
@@ -1138,7 +1139,9 @@ private fun EventRow(vm: HiloViewModel, cl: Clase, e: ClassEvent) {
         Checkbox(e.done, { vm.classes.putEvent(e.copy(done = it)) })
         Column(Modifier.weight(1f)) {
             Text(e.title, color = if (e.done) c.muted else c.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            Text("${EVENT_KINDS.firstOrNull { it.first == e.kind }?.second ?: ""} · ${dayText(e.day)} · ${inDays(e.day)}", color = if (soon) c.lines[0] else c.muted, fontSize = 13.sp)
+            // Si el título ya es el tipo («Examen»), no repetirlo abajo
+            val kindName = EVENT_KINDS.firstOrNull { it.first == e.kind }?.second.orEmpty()
+            Text(listOf(kindName.takeIf { it.isNotEmpty() && !it.equals(e.title.trim(), true) }, dayText(e.day), inDays(e.day)).filterNotNull().joinToString(" · "), color = if (soon) c.lines[0] else c.muted, fontSize = 13.sp)
         }
         IconButton(onClick = { vm.classes.deleteEvent(e.id); vm.undoable("Fecha borrada") { vm.classes.putEvent(e) } }) { Icon(Icons.Rounded.Delete, "Borrar", tint = c.muted, modifier = Modifier.size(18.dp)) }
     }

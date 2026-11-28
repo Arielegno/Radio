@@ -2,6 +2,7 @@
 
 package com.hilo.lector.ui
 
+import com.hilo.lector.data.pl
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -273,7 +274,7 @@ fun RouteTab(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = {
                     val n = cardsFromMarks(vm, book)
-                    vm.toast = if (n == 0) "No hay subrayados nuevos para convertir." else "Creé $n tarjetas de tus subrayados. Revísalas en Tarjetas: editarlas te ayuda a recordar."
+                    vm.toast = if (n == 0) "No hay subrayados nuevos para convertir." else "Creé ${pl(n, "tarjeta", "tarjetas")} de tus subrayados. Revísalas en Tarjetas: editarlas te ayuda a recordar."
                 }) { Text("Tarjetas de mis subrayados", color = c.ink) }
                 OutlinedButton(onClick = { open("recuerdo") }) { Text("Recuerdo libre (3 min)", color = c.ink) }
                 OutlinedButton(onClick = { open("bloom") }) { Text("Preguntas por niveles", color = c.ink) }
@@ -496,7 +497,7 @@ private fun Cornell(vm: HiloViewModel, book: Book, onClose: () -> Unit) {
                 StudyCard(vm.study.newId(), book.id, "qa", question(m), m.text, source = "Cornell", sourcePos = m.para, sourceFlow = true, due = today(), created = System.currentTimeMillis())
             }.filter { have.add(it.front + "|" + it.back) }
             vm.study.addAll(add)
-            vm.toast = if (add.isEmpty()) "Ya estaban como tarjetas." else "Creé ${add.size} tarjetas con estas preguntas."
+            vm.toast = if (add.isEmpty()) "Ya estaban como tarjetas." else "Creé ${pl(add.size, "tarjeta", "tarjetas")} con estas preguntas."
         }) { Text("Pasar preguntas a tarjetas", color = c.ink) }
     }
 }
@@ -550,7 +551,7 @@ private fun OwnSummary(vm: HiloViewModel, book: Book, a: Analysis, onClose: () -
         var text by remember(key) { mutableStateOf(vm.motor[key].ifEmpty { summaryTemplate(disciplineOf(a)) }) }
         OutlinedTextField(text, { text = it; vm.motor.put(key, it) }, minLines = 10, modifier = Modifier.fillMaxWidth())
         val (hit, miss) = KeyWords.coverage(text, cur.concepts.take(8))
-        Text("Mencionas ${hit.size} de ${minOf(8, cur.concepts.size)} conceptos clave de esta parte.", color = c.ink, fontSize = 14.sp)
+        Text("Mencionas ${hit.size} de ${pl(minOf(8, cur.concepts.size), "concepto", "conceptos")} clave de esta parte.", color = c.ink, fontSize = 14.sp)
         if (miss.isNotEmpty()) Text("Podrías agregar: " + miss.joinToString(", "), color = c.muted, fontSize = 13.sp)
     }
 }
@@ -781,7 +782,7 @@ private fun Simulacro(vm: HiloViewModel, book: Book?, onReview: (List<StudyCard>
             Label("Cómo respondes")
             ChoiceRow(listOf("Opciones", "Escribiendo"), if (written) 1 else 0) { written = it == 1 }
             if (written) Text("Escribes la respuesta con tus palabras y Hilo revisa si nombraste las ideas clave. Como en un examen de desarrollo.", color = c.muted, fontSize = 13.sp)
-            Text("${pool.size} tarjetas disponibles.", color = c.muted, fontSize = 13.sp)
+            Text("${pl(pool.size, "tarjeta disponible", "tarjetas disponibles")}.", color = c.muted, fontSize = 13.sp)
             BigButton("Empezar", {
                 qs = mixQueue(pool.shuffled().take(n)).take(n)
                 i = 0; results.clear()
@@ -922,13 +923,13 @@ fun StatsView(vm: HiloViewModel, onClose: () -> Unit) {
             val perDay = m.perDay(14)
             if (perDay.all { it <= 0 }) Text("Todavía no repasaste tarjetas en estos 14 días.", color = c.muted, fontSize = 13.sp)
             else Bars(perDay, c.lines[3])
-            Text(if (nAcc == 0) "Todavía no hay repasos." else "Aciertos en 30 días: ${(acc * 100).roundToInt()} % de $nAcc respuestas.", color = c.ink, fontSize = 14.sp)
+            Text(if (nAcc == 0) "Todavía no hay repasos." else "Aciertos en 30 días: ${(acc * 100).roundToInt()} % de ${pl(nAcc, "respuesta", "respuestas")}.", color = c.ink, fontSize = 14.sp)
         }
         Panel {
             Text("¿Sabes lo que crees que sabes?", color = c.ink, fontWeight = FontWeight.Bold)
             listOf(1 to "Cuando dices «Lo sé»", 2 to "Cuando dices «Dudo»", 3 to "Cuando dices «No lo sé»").forEach { (k, l) ->
                 val (p, n) = m.calibration(k)
-                if (n > 0) Text("$l aciertas el ${(p * 100).roundToInt()} % ($n veces)", color = c.ink, fontSize = 14.sp)
+                if (n > 0) Text("$l aciertas el ${(p * 100).roundToInt()} % (${pl(n, "vez", "veces")})", color = c.ink, fontSize = 14.sp)
             }
             val (sure, ns) = m.calibration(1)
             if (ns >= 10 && sure < 0.7f) Text("Ojo: crees que sabes más de lo que recuerdas. Esas tarjetas vuelven antes; explícalas con tus palabras.", color = c.lines[2], fontSize = 13.sp)

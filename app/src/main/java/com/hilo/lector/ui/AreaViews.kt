@@ -1,5 +1,6 @@
 package com.hilo.lector.ui
 
+import com.hilo.lector.data.pl
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -187,7 +188,7 @@ fun AreaGlossaryTab(vm: HiloViewModel, cl: Clase, books: List<Book>, docs: List<
                     shown.take(60).forEach { (t, para) ->
                         vm.study.add(StudyCard(vm.study.newId(), t.first, "qa", "¿Qué es «${t.second}»?", t.third, source = titles[t.first].orEmpty(), sourcePos = para, sourceFlow = true, due = today(), created = System.currentTimeMillis()))
                     }
-                    vm.toast = "Creé ${minOf(60, shown.size)} tarjetas."
+                    vm.toast = "Creé ${pl(minOf(60, shown.size), "tarjeta", "tarjetas")}."
                 }) { Text("A tarjetas", color = c.ink) }
             }
         }
@@ -252,7 +253,7 @@ fun AreaVocabTab(vm: HiloViewModel, cl: Clase, books: List<Book>, docs: List<Pai
                     vm.study.add(StudyCard(vm.study.newId(), "area:${cl.id}", "qa", "¿Qué significa «${t.label}» en ${cl.name}?", d?.definition ?: "(escribe la definición)", source = cl.name, due = today(), created = System.currentTimeMillis()))
                     n++
                 }
-                vm.toast = "Creé $n tarjetas de vocabulario técnico."
+                vm.toast = "Creé ${pl(n, "tarjeta", "tarjetas")} de vocabulario técnico."
             }) { Text("Pasar a tarjetas", color = c.ink) }
         }
     }
@@ -291,10 +292,10 @@ fun NormsTab(vm: HiloViewModel, cl: Clase, books: List<Book>, docs: List<Pair<St
                     Text(b.title, color = c.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, modifier = Modifier.clickable { vm.openStudy(b.id) })
                     Text(
                         listOfNotNull(
-                            a?.law?.articles?.size?.takeIf { it > 0 }?.let { "$it artículos" },
-                            a?.law?.deadlines?.size?.takeIf { it > 0 }?.let { "$it plazos" },
-                            if (out.isNotEmpty()) "remite ${out.size} veces a otras normas" else null,
-                            if (inc.isNotEmpty()) "otras normas la citan ${inc.size} veces" else null,
+                            a?.law?.articles?.size?.takeIf { it > 0 }?.let { "${pl(it, "artículo", "artículos")}" },
+                            a?.law?.deadlines?.size?.takeIf { it > 0 }?.let { "${pl(it, "plazo", "plazos")}" },
+                            if (out.isNotEmpty()) "remite ${pl(out.size, "vez", "veces")} a otras normas" else null,
+                            if (inc.isNotEmpty()) "otras normas la citan ${pl(inc.size, "vez", "veces")}" else null,
                         ).joinToString(" · ").ifBlank { "Sin artículos reconocidos" },
                         color = c.muted, fontSize = 12.sp,
                     )
@@ -334,7 +335,7 @@ fun DeadlinesTab(vm: HiloViewModel, cl: Clase, books: List<Book>, docs: List<Pai
         when (show) {
             0 -> {
                 val all = docs.flatMap { (id, a) -> a.law.deadlines.map { id to it } }
-                item { Text("${all.size} plazos en todas tus normas. Toca uno para ir al artículo.", color = c.muted, fontSize = 13.sp) }
+                item { Text("${pl(all.size, "plazo", "plazos")} en todas tus normas. Toca uno para ir al artículo.", color = c.muted, fontSize = 13.sp) }
                 items(all.take(400)) { (id, d) ->
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).clickable { vm.openAt(id, true, d.para) }.padding(12.dp)) {
                         Text("${d.amount} · ${d.article?.let { "art. $it" } ?: ""}", color = Color(cl.color), fontWeight = FontWeight.Bold, fontSize = 14.sp)

@@ -1,5 +1,6 @@
 package com.hilo.lector.ui
 
+import com.hilo.lector.data.pl
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -1018,7 +1019,7 @@ fun RsvpOverlay(words: List<String>, s: ReaderSettings, onSpeed: (Int) -> Unit, 
             Spacer(Modifier.width(18.dp))
             IconButton(onClick = { i = (i + 10).coerceAtMost((words.size - 1).coerceAtLeast(0)) }) { Icon(Icons.Rounded.Forward10, "Avanzar 10 palabras", tint = c.ink) }
         }
-        SliderRow("Velocidad", "${s.wpm} palabras por minuto", s.wpm.toFloat(), 120f..600f, 23) { v ->
+        SliderRow("Velocidad", "${pl(s.wpm, "palabra", "palabras")} por minuto", s.wpm.toFloat(), 120f..600f, 23) { v ->
             onSpeed((v / 20).roundToInt() * 20)
         }
     }

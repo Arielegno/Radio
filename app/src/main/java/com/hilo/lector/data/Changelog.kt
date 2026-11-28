@@ -6,6 +6,18 @@ object Changelog {
 
     val versions = listOf(
         Version(
+            39, "2.7.5", "28 nov 2026", "Detalles pulidos",
+            added = listOf(),
+            fixed = listOf(
+                "Singular y plural en toda la app: «1 tarjeta», «1 vez», «1 resultado» (antes decía «1 tarjetas», «1 veces»…).",
+                "La primera vez que Hilo encuentra documentos en el celular avisa «Agregué N documentos»; antes decía «Nuevos: 1» y la sección Nuevos aparecía vacía.",
+                "Referencia APA: con los campos vacíos ya no muestra «(s.f.). .», sino qué falta completar.",
+                "Calendario de la clase: una fecha sin título ya no repite «Examen · Examen».",
+                "Glosario por autor: todos los nombres de autor con el mismo tamaño de letra.",
+                "Diccionarios: «27 MB» ya no se parte en dos renglones.",
+            ),
+        ),
+        Version(
             38, "2.7.4", "26 nov 2026", "Errores corregidos",
             added = listOf(),
             fixed = listOf(

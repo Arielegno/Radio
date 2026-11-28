@@ -1,5 +1,6 @@
 package com.hilo.lector.ui
 
+import com.hilo.lector.data.pl
 import android.content.Intent
 import android.Manifest
 import android.os.Build
@@ -673,7 +674,7 @@ fun LibraryScreen(vm: HiloViewModel) {
         AlertDialog(
             onDismissRequest = { collFor = null },
             containerColor = c.surface,
-            title = { Text(if (group.size == 1) "Colecciones" else "Colecciones de ${group.size} libros") },
+            title = { Text(if (group.size == 1) "Colecciones" else "Colecciones de ${pl(group.size, "libro", "libros")}") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     if (group.size > 1) Text("Se agregan a las colecciones que marques.", color = c.muted, fontSize = 13.sp)
@@ -902,7 +903,7 @@ private fun GlobalResults(vm: HiloViewModel, query: String) {
             h.isEmpty() -> Text("No aparece en el texto de los libros que Hilo ya leyó. (Los PDF se suman después de abrirlos en modo Texto o en su sala de estudio.)", color = c.muted, fontSize = 13.sp)
             else -> {
                 val byBook = h.groupBy { it.bookId }
-                Text("${h.size}${if (h.size >= 120) "+" else ""} resultados en ${byBook.size} ${if (byBook.size == 1) "libro" else "libros"}", color = c.muted, fontSize = 12.sp)
+                Text("${h.size}${if (h.size >= 120) "+" else ""} ${if (h.size == 1) "resultado" else "resultados"} en ${byBook.size} ${if (byBook.size == 1) "libro" else "libros"}", color = c.muted, fontSize = 12.sp)
                 byBook.entries.take(12).forEach { (id, l) ->
                     val b = books.firstOrNull { it.id == id } ?: return@forEach
                     Text(b.title, color = c.accent, fontWeight = FontWeight.Medium, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

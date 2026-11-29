@@ -213,7 +213,7 @@ private fun buildItems(a: Analysis, game: String, level: Int, mix: Boolean, rnd:
     return when (game) {
         "palabra" -> Games.cloze(a, rnd, n, if (level == 1) 3 else 4).map { GItem.Choice(game, it, typed = level >= 3) }
         "puente" -> Games.bridge(a, rnd, if (mix) 3 else 6, if (level == 1) 3 else 4).map { GItem.Choice(game, it, false) }
-        "autor" -> Games.whoSaid(a, rnd, n, if (level == 1) 2 else 3).map { GItem.Choice(game, it, false) }
+        "autor" -> Games.whoSaid(a, rnd, n, if (level == 1) 3 else 4).map { GItem.Choice(game, it, false) }
         "orden" -> Games.order(a, rnd, if (mix) 2 else 3, level + 2).map { GItem.Order(game, it) }
         "fechas" -> Games.timeline(a, rnd, if (mix) 1 else 3, level + 3).map { GItem.Order(game, it) }
         "parejas" -> Games.pairs(a, rnd, if (mix) 1 else 2, level + 2).map { GItem.Pairs(game, it) }

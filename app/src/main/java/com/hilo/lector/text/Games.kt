@@ -101,9 +101,9 @@ object Games {
 
     /** El mínimo para que el juego tenga sentido. */
     fun minimum(key: String) = when (key) {
-        "parejas", "causa" -> 3
+        "orden" -> 1          // cada reactivo es un párrafo entero
+        "puente" -> 2
         "fechas" -> 4
-        "autor" -> 3
         else -> 3
     }
 
@@ -481,7 +481,7 @@ object Games {
         val per = size.coerceAtMost(ev.size)
         return (0 until n).map {
             val pick = ev.shuffled(rnd).take(per).sortedBy { it.year }
-            GOrder(pick.map { e -> clip(YEARS.replace(e.text.replace(e.label, "____"), "____"), 200) }, pick.map { it.label }, pick.first().para)
+            GOrder(pick.map { e -> clip(YEARS.replace(e.text.replace(e.label, "____", ignoreCase = true), "____"), 200) }, pick.map { it.label }, pick.first().para)
         }.distinctBy { it.labels }
     }
 }

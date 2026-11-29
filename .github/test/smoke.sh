@@ -836,7 +836,7 @@ shot 150_juegos 2
 stap "La palabra que falta"
 sleep 2
 shot 151_palabra 2
-adb shell input tap 540 1300
+adb shell input tap 540 1000
 sleep 1
 shot 152_palabra_respuesta 2
 back 1
@@ -863,7 +863,7 @@ stap "¿Quién lo dijo?"
 sleep 2
 shot 158_autor 2
 back 1
-stap "Entrenamiento de 5 minutos" parcial
+stap "Entrenamiento de 5 minutos" parcial arriba
 sleep 2
 shot 159_entrenamiento 2
 back 2

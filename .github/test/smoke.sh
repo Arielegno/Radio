@@ -726,7 +726,6 @@ sleep 1
 for i in 1 2 3 4 5 6; do adb shell input swipe 540 1900 540 700 300; sleep 0.5; done
 shot 91_formatos_ajuste 2
 tap "✓ Markdown"
-tap "✓ Texto"
 shot 92_formatos_ocultos 2
 back 2
 shot 93_biblioteca_sin_formatos 3
@@ -734,7 +733,6 @@ shot 93_biblioteca_sin_formatos 3
 tap "Ajustes"
 sleep 1
 stap "Markdown"
-stap "Texto"
 back 2
 
 # 2.6: herramientas nuevas
@@ -751,14 +749,7 @@ tap "Matrices"
 sleep 2
 shot 133_matrices 2
 back 1
-stap "Complejos y fasores"
-sleep 3
-shot 134_fasores 2
-back 1
-shot 135_herramientas_fin 2
-stap "Foto a texto"
-sleep 2
-shot 136_foto_texto 2
+# (fasores y foto a texto se abren más abajo desde la búsqueda)
 
 # Apagar el color de las letras desde Ajustes
 restart

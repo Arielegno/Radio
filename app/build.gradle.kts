@@ -36,12 +36,15 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("hilo")
+            // Solo procesadores de celular (ARM): las piezas para PC/emulador (x86) sumaban unos 22 MB
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
         // Igual que la final (mismo R8), pero se deja revisar: con esta corren las pruebas del emulador
         create("prueba") {
             initWith(getByName("release"))
             isDebuggable = true
             matchingFallbacks += listOf("release")
+            ndk { abiFilters.clear(); abiFilters += listOf("x86_64", "x86", "arm64-v8a", "armeabi-v7a") }
         }
     }
     compileOptions {

@@ -303,7 +303,9 @@ object Games {
             val ok = ss.filter { it.text.length in 25..320 }
             if (ok.size < size || ok.size != ss.size) continue
             // Las ventanas con palabras de enlace («sin embargo», «por lo tanto») son las más jugables
-            val windows = (0..ok.size - size).map { ok.subList(it, it + size) }
+            // Solo párrafos con hilo: alguna oración (después de la primera) retoma a la anterior
+            // («Este», «Por eso», «Sin embargo»…). Si no, ordenar oraciones sueltas sería adivinar.
+            val windows = (0..ok.size - size).map { ok.subList(it, it + size) }.filter { w -> w.drop(1).any { s -> cohesive(s.text) } }
             out.add(windows.maxByOrNull { w -> w.sumOf { s -> SIGNALS.findAll(s.text).count() } } ?: continue)
         }
         return out
@@ -313,6 +315,14 @@ object Games {
         val pool = orderPool(a, size).ifEmpty { orderPool(a, 3) }
         return pool.shuffled(rnd).take(n).map { w -> GOrder(w.map { clip(it.text, 300) }, emptyList(), w.first().para) }
     }
+
+    private val COHESION = Regex(
+        "^(?:[«\"“]?)(este|esta|estos|estas|esto|ese|esa|esos|esas|eso|dicho|dicha|dichos|dichas|ello|su|sus|tal|tales|también|además|asimismo|así|pero|aunque|sin embargo|no obstante|por eso|por ello|por lo tanto|en cambio|es decir|de este modo|para ello|por su parte|en este sentido|en consecuencia|por otro lado|por otra parte|finalmente|luego|después|entonces)\\b",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** La oración retoma lo anterior (empieza con «Este», «Por eso»… o trae una palabra de enlace). */
+    internal fun cohesive(t: String) = COHESION.containsMatchIn(t.trim()) || SIGNALS.containsMatchIn(t)
 
     /** Palabras de enlace de una oración (se resaltan al corregir: son las pistas del orden). */
     fun signals(t: String): List<IntRange> = SIGNALS.findAll(t).map { it.range }.toList()
@@ -421,12 +431,24 @@ object Games {
         CauseRule(Regex("^(.{10,}?)\\s+(?:provoca|produce|genera|causa|conduce a|lleva a|origina)\\s+(.{8,})$", RegexOption.IGNORE_CASE), true),
     )
 
-    private fun tidy(t: String) = t.trim().trimEnd('.', ';', ',', ':').replaceFirstChar { it.uppercase() }
+    private val LEAD_EFFECT = Regex("^(?:por lo tanto|por eso|por ello|en consecuencia|de ahí que|como resultado|así),?\\s+", RegexOption.IGNORE_CASE)
+
+    private val LEAD_LINK = Regex("^(?:sin embargo|no obstante|además|asimismo|por otra parte|por otro lado|en cambio|también|así|por eso|por ello|por lo tanto),\\s+", RegexOption.IGNORE_CASE)
+
+    /** Sin punto final ni conector de arranque («Sin embargo, …»), con mayúscula. */
+    private fun tidy(t: String) = LEAD_LINK.replace(t.trim(), "").trimEnd('.', ';', ',', ':').replaceFirstChar { it.uppercase() }
 
     private fun causePool(a: Analysis): List<Triple<String, String, Int>> {
         val out = ArrayList<Triple<String, String, Int>>()
-        for (s in a.sentences) {
+        for ((i, s) in a.sentences.withIndex()) {
             val t = s.text.trim()
+            // «Por lo tanto, …» al empezar: la causa es la oración anterior del mismo párrafo
+            val lead = LEAD_EFFECT.find(t)
+            val prev = a.sentences.getOrNull(i - 1)
+            if (lead != null && prev != null && prev.para == s.para) {
+                val cause = tidy(prev.text); val effect = tidy(t.substring(lead.range.last + 1))
+                if (cause.length in 15..200 && effect.length in 10..200) { out.add(Triple(cause, effect, s.para)); continue }
+            }
             if (t.length !in 40..320) continue
             for (r in CAUSES) {
                 val m = r.rx.find(t) ?: continue

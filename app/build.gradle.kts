@@ -30,9 +30,18 @@ android {
         debug {
             signingConfig = signingConfigs.getByName("hilo")
         }
+        // La versión que se instala: optimizada y achicada por R8 (la «debug» es mucho más lenta y pesa 75 MB)
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("hilo")
+        }
+        // Igual que la final (mismo R8), pero se deja revisar: con esta corren las pruebas del emulador
+        create("prueba") {
+            initWith(getByName("release"))
+            isDebuggable = true
+            matchingFallbacks += listOf("release")
         }
     }
     compileOptions {

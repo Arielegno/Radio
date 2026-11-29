@@ -6,6 +6,17 @@ object Changelog {
 
     val versions = listOf(
         Version(
+            40, "2.8", "29 nov 2026", "Juegos con tu texto",
+            added = listOf(
+                "Juegos con tu texto: ocho juegos cortos hechos con el documento que estudias, para comprender, conectar ideas y recordar. En la sala de estudio (pestaña «🎮 Juegos») o en Estudiar → «Juegos con tus textos».",
+                "Entrenamiento de 5 minutos: tres juegos distintos seguidos. Niveles que se ajustan solos, racha de días y récord.",
+                "Lo que fallas en un juego se puede leer en el texto o guardar como tarjeta para el repaso.",
+            ),
+            fixed = listOf(
+                "La versión que instalas ahora es la final, optimizada: más fluida y mucho más liviana que la de prueba.",
+            ),
+        ),
+        Version(
             39, "2.7.5", "28 nov 2026", "Detalles pulidos",
             added = listOf(),
             fixed = listOf(

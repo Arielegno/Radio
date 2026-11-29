@@ -837,6 +837,54 @@ shot 146_cuadro_cuatro 2
 for i in 1 2 3 4 5 6; do adb shell input swipe 540 1800 540 700 400; sleep 0.4; done
 shot 147_glosario_autor 2
 back 3
+# ---------- 2.8: juegos con el texto ----------
+room "Teoría sociológica de prueba" 8 Varios
+tap "Juegos" parcial
+sleep 2
+shot 150_juegos 2
+stap "La palabra que falta"
+sleep 2
+shot 151_palabra 2
+adb shell input tap 540 1300
+sleep 1
+shot 152_palabra_respuesta 2
+back 1
+stap "¿Verdadero o falso?"
+sleep 2
+shot 153_vf 2
+tap "Verdadero"
+sleep 1
+shot 154_vf_respuesta 2
+back 1
+stap "Puentes entre ideas"
+sleep 2
+shot 155_puente 2
+back 1
+stap "Concepto y definición"
+sleep 2
+shot 156_parejas 2
+back 1
+stap "Ordena en el tiempo"
+sleep 2
+shot 157_fechas 2
+back 1
+stap "¿Quién lo dijo?"
+sleep 2
+shot 158_autor 2
+back 1
+stap "Entrenamiento de 5 minutos" parcial
+sleep 2
+shot 159_entrenamiento 2
+back 2
+# Ordenar un párrafo y unir parejas en el código (tiene párrafos de varias oraciones)
+room "Código Procesal de prueba" 8 Procesal
+tap "Juegos" parcial
+sleep 2
+stap "Ordena las ideas"
+sleep 2
+shot 160_orden 2
+back 2
+
 # Modo simple: se prende en Ajustes; portada de Estudiar y su «Más»
 restart
 tap "Ajustes"

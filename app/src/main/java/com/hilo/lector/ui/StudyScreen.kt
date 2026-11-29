@@ -123,10 +123,10 @@ import kotlin.math.roundToInt
 private const val SESSION = 15
 
 /** Secciones que necesitan el análisis del texto. */
-private val ANALYSIS_TABS = setOf("ruta", "guia", "palabras", "glosario", "mapa", "ley", "plazos", "autores", "tiempo")
+private val ANALYSIS_TABS = setOf("ruta", "juegos", "guia", "palabras", "glosario", "mapa", "ley", "plazos", "autores", "tiempo")
 
 private fun tabsFor(a: Analysis?): List<Pair<String, String>> = buildList {
-    add("ruta" to "Ruta"); add("guia" to "Guía"); add("palabras" to "Palabras"); add("glosario" to "Glosario"); add("mapa" to "Mapa")
+    add("ruta" to "Ruta"); add("juegos" to "🎮 Juegos"); add("guia" to "Guía"); add("palabras" to "Palabras"); add("glosario" to "Glosario"); add("mapa" to "Mapa")
     if (a?.law?.isLaw == true) add("ley" to "Ley")
     if (a?.law?.deadlines?.isNotEmpty() == true) add("plazos" to "Plazos")
     if (a?.authors?.isNotEmpty() == true) add("autores" to "Autores")
@@ -272,6 +272,8 @@ fun StudyScreen(vm: HiloViewModel, bookId: String?) {
     var deck by rememberSaveable(bookId) { mutableStateOf<String?>(bookId) }
     var vocabOnly by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf("ruta") }
+    var game by remember { mutableStateOf<String?>(null) }     // juego abierto («mix» = entrenamiento)
+    var gamesVer by remember { mutableIntStateOf(0) }
     var practice by remember { mutableStateOf<String?>(null) }
     var moreTabs by remember { mutableStateOf(false) }
     var cross by rememberSaveable { mutableStateOf(false) }
@@ -388,6 +390,23 @@ fun StudyScreen(vm: HiloViewModel, bookId: String?) {
                         "Más: herramientas, energía y racha…", color = c.accent, fontSize = 14.sp,
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(c.surface).clickable { moreTabs = true }.padding(horizontal = 14.dp, vertical = 8.dp),
                     )
+                }
+                if (current == null && !vocabOnly) item {
+                    // Juegos con tus textos: abre la sala del último documento que leíste, en la pestaña Juegos
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface).clickable {
+                            val last = books.filter { !it.trashed && it.type != "comic" }.maxByOrNull { maxOf(it.updated, it.added) }
+                            if (last == null) vm.toast = "Agrega un documento para jugar con su texto." else { deck = last.id; tab = "juegos" }
+                        }.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("🎮", fontSize = 22.sp)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text("Juegos con tus textos", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text("Rondas cortas para comprender, conectar ideas y recordar lo que lees.", color = c.muted, fontSize = 13.sp)
+                        }
+                        HelpButton(vm, "juegos", size = 18.dp)
+                    }
                 }
                 if (current == null && !vocabOnly && !hubSimple) item {
                     // Herramientas a mano (calculadora, graficador, fasores, APA…), no al fondo de la pantalla
@@ -508,7 +527,7 @@ fun StudyScreen(vm: HiloViewModel, bookId: String?) {
                     items(vocab, key = { it.id }) { card -> CardRow(card, speaker) { editing = card } }
                 } else if (current != null) {
                     val simple = vm.settings.value.simple && !moreTabs
-                    val tabs = tabsFor(analysis).filter { !simple || it.first in setOf("ruta", "tarjetas", "resaltados", "apuntes") }
+                    val tabs = tabsFor(analysis).filter { !simple || it.first in setOf("ruta", "juegos", "tarjetas", "resaltados", "apuntes") }
                     if (analysis != null && tabs.none { it.first == tab }) tab = "ruta"
                     item {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -518,7 +537,7 @@ fun StudyScreen(vm: HiloViewModel, bookId: String?) {
                             )
                             // «?» de la pestaña que estás viendo
                             HelpButton(vm, when (tab) {
-                                "ruta" -> "ruta"; "guia" -> "guia-tab"; "palabras" -> "palabras"; "glosario" -> "glosario"; "mapa" -> "mapa"
+                                "ruta" -> "ruta"; "juegos" -> "juegos"; "guia" -> "guia-tab"; "palabras" -> "palabras"; "glosario" -> "glosario"; "mapa" -> "mapa"
                                 "ley" -> "ley"; "plazos" -> "plazos"; "autores", "tiempo" -> "autores"; "fichas" -> "fichas"; "citas" -> "citas"
                                 "tarjetas", "resaltados", "apuntes" -> "tarjetas-tab"; else -> "sala"
                             }, tint = c.accent)
@@ -558,6 +577,7 @@ fun StudyScreen(vm: HiloViewModel, bookId: String?) {
                                     if (l.isEmpty()) vm.toast = "No hay tarjetas pendientes. ¡Estás al día!" else review = l
                                 })
                             }
+                            tab == "juegos" -> item { GamesTab(vm, current, an, gamesVer) { game = it } }
                             tab == "guia" -> item { GuideTab(vm, current, an) { t, qs -> quiz = t to qs } }
                             tab == "palabras" -> item { WordsTab(vm, current, an) { editing = it } }
                             tab == "glosario" -> item { GlossaryTab(vm, current, an) }
@@ -615,6 +635,8 @@ fun StudyScreen(vm: HiloViewModel, bookId: String?) {
     ficha?.let { f -> current?.let { b -> FichaEditor(vm, b, analysis, f) { ficha = null } } }
 
     practice?.let { p -> PracticeOverlay(vm, current, analysis, p, onReview = { review = it }) { practice = null } }
+
+    game?.let { g -> val b = current; val an = analysis; if (b != null && an != null) GamePlayer(vm, b, an, g) { game = null; gamesVer++ } }
 
     review?.let { list ->
         ReviewSession(

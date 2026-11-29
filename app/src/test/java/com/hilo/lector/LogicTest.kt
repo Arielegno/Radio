@@ -128,6 +128,36 @@ class LogicTest {
         assertTrue(Social.timeline(listOf(Sent("En el siglo MMMMXX y en 99999.", 0, emptySet())), emptyList()).isEmpty())
     }
 
+    @Test fun juegosConElTexto() {
+        val paras = java.io.File("../.github/test/muestra_teoria.txt").takeIf { it.exists() }?.readLines()?.filter { it.isNotBlank() }
+            ?: listOf(
+                "Para Marx, la estructura económica determina la conciencia social. Marx sostiene que la historia es la historia de la lucha de clases y que el capitalismo genera alienación.",
+                "Para Durkheim, la anomia surge cuando falla la cohesión social y la división del trabajo. Durkheim estudió la división del trabajo en 1893 y el suicidio en 1897.",
+                "Weber, en cambio, plantea que la religión influyó en el surgimiento del capitalismo (Weber, 1905). La acción social y la burocracia son conceptos centrales en Weber.",
+            )
+        val a = Analyzer.analyze(paras, emptySet())
+        val r = kotlin.random.Random(3)
+        val cl = com.hilo.lector.text.Games.cloze(a, r, 5, 4)
+        assertTrue(cl.isNotEmpty())
+        cl.forEach { q ->
+            assertTrue(q.answer in q.options.indices)
+            assertEquals(q.options.size, q.options.map { it.lowercase() }.distinct().size)   // sin opciones repetidas
+            assertTrue(q.prompt.contains("_____"))
+            assertEquals(q.source, q.prompt.replace("_____", q.options[q.answer]))           // la respuesta completa la oración original
+        }
+        com.hilo.lector.text.Games.trueFalse(a, r, 6).forEach { t ->
+            if (t.isTrue) assertEquals(t.original, t.statement) else assertTrue(t.statement != t.original && t.swapped != null)
+        }
+        com.hilo.lector.text.Games.bridge(a, r, 3, 3).forEach { q -> assertTrue(q.answer in q.options.indices) }
+        com.hilo.lector.text.Games.timeline(a, r, 1, 4).forEach { o -> assertEquals(o.pieces.size, o.labels.size); assertTrue(o.pieces.none { p -> Regex("1[0-9]{3}").containsMatchIn(p) }) }
+        assertEquals(1.0, com.hilo.lector.text.Games.orderScore(listOf(0, 1, 2, 3)), 0.0)
+        assertEquals(0.0, com.hilo.lector.text.Games.orderScore(listOf(3, 2, 1, 0)), 0.0)
+        assertTrue(com.hilo.lector.text.Games.typedOk("Anomía", "anomia"))
+        assertTrue(!com.hilo.lector.text.Games.typedOk("clase", "casa"))
+        assertEquals(3, com.hilo.lector.text.Games.nextLevel(2, 9, 10))
+        assertEquals(1, com.hilo.lector.text.Games.nextLevel(2, 2, 10))
+    }
+
     @Test fun tildesYEncabezadosDePagina() {
         val paras = List(20) { "TEORIA SOCIOLOGICA CONTEMPORANEA ${it + 1}" } +
             List(20) { "La teoría de la sociedad estudia la acción social y la teoría del conflicto." } +

@@ -603,6 +603,25 @@ internal val NEW_TOPICS = listOf(
         listOf("Al terminar la ronda ves cuántos fallos fueron por no saber, por confusión o por preguntas mal hechas."),
         key = "tipos-error",
     ),
+    Topic(
+        "Estudiar", Icons.Rounded.Code, "Juegos con tu texto",
+        "Juegos cortos que practican la comprensión, las conexiones entre ideas y la memoria usando el documento que estás estudiando. Se abren en la sala de estudio de cada documento (pestaña «🎮 Juegos») o desde Estudiar → «Juegos con tus textos».",
+        listOf(
+            "La palabra que falta: completa la idea con el concepto (en el nivel 3 la escribes).",
+            "Ordena las ideas: reconstruye un párrafo; al corregir se resaltan las palabras de enlace que daban la pista.",
+            "Puentes entre ideas: elige la oración que une dos conceptos.",
+            "Concepto y definición, Causa y efecto: une las parejas.",
+            "¿Verdadero o falso?: detecta si cambiaron una palabra (en el nivel 3, con tiempo).",
+            "¿Quién lo dijo? y Ordena en el tiempo: para textos con autores y fechas.",
+            "«Entrenamiento de 5 minutos»: tres juegos distintos seguidos.",
+        ),
+        listOf(
+            "El nivel sube solo con 80 % de aciertos y baja con menos de 50 %.",
+            "Lo que fallas puedes leerlo en el texto o guardarlo como tarjeta para el repaso.",
+            "No es «gimnasia cerebral»: practicar con tu propio material es lo que mejora la comprensión y la memoria; los juegos genéricos casi no se notan al leer.",
+        ),
+        key = "juegos",
+    ),
 )
 
 /** Claves de los temas que ya estaban en la guía. */

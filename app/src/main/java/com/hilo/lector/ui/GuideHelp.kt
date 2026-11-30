@@ -613,7 +613,12 @@ internal val NEW_TOPICS = listOf(
             "Concepto y definición, Causa y efecto: une las parejas.",
             "¿Verdadero o falso?: detecta si cambiaron una palabra (en el nivel 3, con tiempo).",
             "¿Quién lo dijo? y Ordena en el tiempo: para textos con autores y fechas.",
+            "El intruso: tres conceptos que van juntos en tu texto y uno que no.",
+            "¿De qué parte es?: ubica cada idea en su capítulo (necesita un libro con títulos).",
+            "Explícalo con tus palabras: escribes lo que sabes y ves qué ideas del texto nombraste.",
+            "Lectura relámpago: lees una oración unos segundos y marcas qué conceptos tenía. Es un calentamiento de atención.",
             "«Entrenamiento de 5 minutos»: tres juegos distintos seguidos.",
+            "Meta del día: una ronda. Volver cada día fija más que jugar mucho un solo día.",
         ),
         listOf(
             "El nivel sube solo con 80 % de aciertos y baja con menos de 50 %.",

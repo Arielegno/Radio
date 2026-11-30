@@ -158,6 +158,57 @@ class LogicTest {
         assertEquals(1, com.hilo.lector.text.Games.nextLevel(2, 2, 10))
     }
 
+    @Test fun juegosNuevos() {
+        val G = com.hilo.lector.text.Games
+        val paras = listOf(
+            "# La división del trabajo según Durkheim",
+            "Durkheim estudia cómo la división del trabajo mantiene unida a la sociedad moderna.",
+            "En las sociedades tradicionales predomina la solidaridad mecánica, basada en la semejanza de creencias.",
+            "Con la industria aparece la solidaridad orgánica, que nace de la interdependencia entre funciones distintas.",
+            "La conciencia colectiva pierde fuerza en la sociedad moderna, pero la solidaridad orgánica la reemplaza en parte.",
+            "# Marx y el conflicto de clases",
+            "Marx sostiene que la historia es la historia de la lucha de clases.",
+            "La burguesía es dueña de los medios de producción y el proletariado vende su fuerza de trabajo.",
+            "La alienación aparece cuando el obrero no se reconoce en el producto de su trabajo.",
+            "La conciencia de clase permite al proletariado organizarse contra la burguesía.",
+            "# Weber y la racionalización",
+            "Weber analiza la acción social a partir del sentido que le dan los actores.",
+            "La burocracia es la forma más eficiente de dominación legal, basada en reglas impersonales.",
+            "La dominación carismática descansa en las cualidades extraordinarias de un líder.",
+            "La jaula de hierro describe una burocracia que encierra a las personas en reglas.",
+        )
+        val a = Analyzer.analyze(paras, emptySet())
+        val r = kotlin.random.Random(5)
+        // ¿De qué parte es?: la respuesta es el capítulo donde está la oración
+        val parts = G.partOf(a, r, 4, 3)
+        assertTrue(parts.isNotEmpty())
+        val chs = a.guides.map { it.chapter }
+        parts.forEach { q ->
+            assertTrue(q.answer in q.options.indices)
+            val ch = chs.first { q.para >= it.startPara && q.para < it.endPara }
+            assertEquals(ch.title, q.options[q.answer])
+        }
+        // Lectura relámpago: lo que hay que marcar está en la oración y lo demás no
+        G.flash(a, r, 3, 3, 3, 1.0).forEach { f ->
+            f.present.forEach { i -> assertTrue(G.findWord(f.passage, f.options[i]) != null) }
+            f.options.indices.filter { it !in f.present }.forEach { i -> assertTrue(G.findWord(f.passage, f.options[i]) == null) }
+            assertEquals(1.0, G.flashScore(f, f.present), 0.0)
+            assertEquals(0.0, G.flashScore(f, f.options.indices.filter { it !in f.present }.toSet()), 0.0)
+        }
+        // Explícalo: cuenta las ideas por la raíz y sin tildes
+        assertEquals(listOf(0, 1), G.covered("Tiene que ver con la burocracia y las REGLAS", listOf("burocracia", "reglas", "líder")))
+        assertTrue(G.explainOk("la burocracia y sus reglas", listOf("burocracia", "reglas", "líder", "dominación")))
+        assertTrue(!G.explainOk("no sé", listOf("burocracia", "reglas")))
+        // El intruso: nunca aparece con los del grupo
+        val pr = Analyzer.analyze(java.io.File("../.github/test/muestra_teoria.txt").takeIf { it.exists() }?.readLines()?.filter { it.isNotBlank() } ?: paras, emptySet())
+        G.intruder(pr, r, 3, 3).forEach { q ->
+            val odd = q.options[q.answer]
+            val group = q.options.filter { it != odd }
+            pr.sentences.forEach { s -> if (G.findWord(s.text, odd) != null) assertTrue(group.none { g -> G.findWord(s.text, g) != null && s.text.lowercase().contains(g.lowercase()) }) }
+        }
+        assertTrue(G.available(a).keys.containsAll(G.ALL.map { it.key }))
+    }
+
     @Test fun tildesYEncabezadosDePagina() {
         val paras = List(20) { "TEORIA SOCIOLOGICA CONTEMPORANEA ${it + 1}" } +
             List(20) { "La teoría de la sociedad estudia la acción social y la teoría del conflicto." } +

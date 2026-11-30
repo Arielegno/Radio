@@ -471,8 +471,6 @@ sleep 4
 adb shell am force-stop $PKG
 start_app
 shot 32_documentos_nuevos 8
-tap "VER"
-shot 33_nuevos 3
 
 adb shell am force-stop $PKG
 start_app
@@ -636,9 +634,6 @@ stap "Empezar simulacro"
 sleep 2
 shot 110_clase_simulacro 2
 back 1
-hscroll "Estudiar"
-tap "Más…"
-sleep 1
 hscroll "Estudiar"
 tap "Diario"
 sleep 1
@@ -862,6 +857,28 @@ back 1
 stap "¿Quién lo dijo?"
 sleep 2
 shot 158_autor 2
+back 1
+# 2.9: juegos nuevos
+stap "El intruso"
+sleep 2
+shot 161_intruso 2
+back 1
+stap "Explícalo con tus palabras"
+sleep 2
+shot 162_explica 2
+tap "No sé"
+sleep 1
+shot 163_explica_respuesta 2
+back 1
+stap "Lectura relámpago"
+sleep 2
+shot 164_relampago 1
+tap "Estoy listo" parcial
+sleep 1
+shot 165_relampago_leer 1
+tap "Ya la leí"
+sleep 1
+shot 166_relampago_marcar 2
 back 1
 stap "Entrenamiento de 5 minutos" parcial arriba
 sleep 2

@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,11 +59,15 @@ import com.hilo.lector.data.pl
 import com.hilo.lector.data.today
 import com.hilo.lector.text.Analysis
 import com.hilo.lector.text.GChoice
+import com.hilo.lector.text.GExplain
+import com.hilo.lector.text.GFlash
 import com.hilo.lector.text.GOrder
 import com.hilo.lector.text.GPairs
 import com.hilo.lector.text.GTrueFalse
 import com.hilo.lector.text.Games
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.random.Random
@@ -75,8 +80,14 @@ import kotlin.random.Random
 // ---------- progreso guardado ----------
 
 /** Nivel (1 a 3), mejor puntaje y veces jugadas de cada juego, más los días en que jugaste. */
-private class GameProgress(val levels: MutableMap<String, Int>, val best: MutableMap<String, Int>, val plays: MutableMap<String, Int>, val days: MutableList<Long>) {
+private class GameProgress(
+    val levels: MutableMap<String, Int>, val best: MutableMap<String, Int>, val plays: MutableMap<String, Int>, val days: MutableList<Long>,
+    val right: MutableMap<String, Int> = HashMap(), val asked: MutableMap<String, Int> = HashMap(),
+) {
     fun level(k: String) = levels[k] ?: 1
+    /** Porcentaje de aciertos de siempre en ese juego (null si casi no lo jugaste). */
+    fun accuracy(k: String): Int? = asked[k]?.takeIf { it >= 4 }?.let { ((right[k] ?: 0) * 100.0 / it).toInt() }
+    fun playedToday() = today() in days
     /** Días seguidos jugando, contando hoy o ayer. */
     fun streak(): Int {
         val set = days.toSet(); var d = today(); if (d !in set) d -= 1
@@ -89,12 +100,13 @@ private fun loadProgress(vm: HiloViewModel): GameProgress {
     val o = runCatching { JSONObject(vm.motor["juegos"]) }.getOrNull() ?: JSONObject()
     fun map(k: String) = HashMap<String, Int>().also { m -> o.optJSONObject(k)?.let { j -> j.keys().forEach { m[it] = j.optInt(it) } } }
     val days = ArrayList<Long>().also { l -> o.optJSONArray("dias")?.let { a -> for (i in 0 until a.length()) l.add(a.optLong(i)) } }
-    return GameProgress(map("nivel"), map("mejor"), map("veces"), days)
+    return GameProgress(map("nivel"), map("mejor"), map("veces"), days, map("bien"), map("total"))
 }
 
 private fun saveProgress(vm: HiloViewModel, p: GameProgress) {
     fun obj(m: Map<String, Int>) = JSONObject().also { j -> m.forEach { (k, v) -> j.put(k, v) } }
     val o = JSONObject().put("nivel", obj(p.levels)).put("mejor", obj(p.best)).put("veces", obj(p.plays))
+        .put("bien", obj(p.right)).put("total", obj(p.asked))
         .put("dias", JSONArray(p.days.distinct().sorted().takeLast(120)))
     vm.motor.put("juegos", o.toString())
 }
@@ -106,7 +118,9 @@ private fun saveProgress(vm: HiloViewModel, p: GameProgress) {
 @Composable
 fun GamesTab(vm: HiloViewModel, book: Book, a: Analysis, version: Int, onPlay: (String) -> Unit) {
     val c = LocalHilo.current
-    val avail = remember(a) { Games.available(a) }
+    // Contar qué juegos alcanzan tarda en un libro grande: fuera del hilo de la pantalla
+    val availOrNull by produceState<Map<String, Int>?>(null, a) { value = withContext(Dispatchers.Default) { Games.available(a) } }
+    val avail = availOrNull ?: emptyMap()
     val prog = remember(version) { loadProgress(vm) }   // «version» sube al cerrar una partida
     val playable = Games.ALL.filter { (avail[it.key] ?: 0) >= Games.minimum(it.key) }
     var why by remember { mutableStateOf(false) }
@@ -125,7 +139,17 @@ fun GamesTab(vm: HiloViewModel, book: Book, a: Analysis, version: Int, onPlay: (
                 color = c.muted, fontSize = 14.sp, lineHeight = 20.sp,
             )
             val st = prog.streak()
-            if (st > 0) Text("🔥 ${pl(st, "día seguido", "días seguidos")} jugando", color = c.lines[2], fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Meta del día: una ronda. Pequeña a propósito: lo que suma es volver cada día.
+                val done = prog.playedToday()
+                Text(
+                    if (done) "✓ Meta de hoy cumplida" else "Meta de hoy: una ronda",
+                    color = if (done) c.lines[1] else c.ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (done) c.lines[1].copy(alpha = 0.14f) else c.chip).padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+                if (st > 0) Text("🔥 ${pl(st, "día seguido", "días seguidos")}", color = c.lines[2], fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            }
+            if (availOrNull == null) Text("Preparando los juegos con tu texto…", color = c.muted, fontSize = 13.sp)
             if (playable.size >= 2) Button(
                 onClick = { onPlay("mix") }, modifier = Modifier.fillMaxWidth().height(52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.accentInk), shape = RoundedCornerShape(16.dp),
@@ -133,7 +157,7 @@ fun GamesTab(vm: HiloViewModel, book: Book, a: Analysis, version: Int, onPlay: (
             if (playable.size >= 2) Text("Tres juegos distintos seguidos: alternar refuerza más que repetir uno solo.", color = c.muted, fontSize = 12.sp)
         }
 
-        Games.ALL.sortedByDescending { (avail[it.key] ?: 0) >= Games.minimum(it.key) }.forEach { g ->
+        if (availOrNull != null) Games.ALL.sortedByDescending { (avail[it.key] ?: 0) >= Games.minimum(it.key) }.forEach { g ->
             val ok = (avail[g.key] ?: 0) >= Games.minimum(g.key)
             val lvl = prog.level(g.key)
             Row(
@@ -156,7 +180,9 @@ fun GamesTab(vm: HiloViewModel, book: Book, a: Analysis, version: Int, onPlay: (
                             "autor" -> "Hace falta un texto que cite a dos autores o más."
                             "fechas" -> "Hace falta un texto con cuatro fechas o más."
                             "causa" -> "Este texto casi no tiene causas y efectos explícitos («porque», «por lo tanto»…)."
-                            "puente" -> "Este texto es corto para encontrar conceptos conectados."
+                            "puente", "intruso" -> "Este texto es corto para encontrar conceptos conectados."
+                            "parte" -> "Hace falta un texto con capítulos o títulos (un EPUB, un Word o un Markdown con encabezados)."
+                            "explica" -> "Este texto es corto: hay pocos conceptos que se repitan con otros."
                             else -> "Este texto es corto para este juego."
                         },
                         color = c.muted, fontSize = 13.sp, lineHeight = 18.sp,
@@ -165,6 +191,7 @@ fun GamesTab(vm: HiloViewModel, book: Book, a: Analysis, version: Int, onPlay: (
                         repeat(3) { i -> Box(Modifier.size(7.dp).clip(CircleShape).background(if (i < lvl) c.accent else c.line)) }
                         Text("  Nivel $lvl", color = c.muted, fontSize = 12.sp)
                         prog.best[g.key]?.takeIf { it > 0 }?.let { Text(" · récord $it", color = c.muted, fontSize = 12.sp) }
+                        prog.accuracy(g.key)?.let { Text(" · $it % bien", color = c.muted, fontSize = 12.sp) }
                     }
                 }
             }
@@ -203,6 +230,8 @@ private sealed class GItem {
     data class Order(override val game: String, val q: GOrder) : GItem()
     data class Pairs(override val game: String, val q: GPairs) : GItem()
     data class TrueFalse(override val game: String, val q: GTrueFalse, val seconds: Int) : GItem()
+    data class Explain(override val game: String, val q: GExplain, val hint: Boolean) : GItem()
+    data class Flash(override val game: String, val q: GFlash) : GItem()
 }
 
 /** Lo que quedó para repasar: texto para mostrar, de qué párrafo y cómo hacer la tarjeta. */
@@ -219,6 +248,14 @@ private fun buildItems(a: Analysis, game: String, level: Int, mix: Boolean, rnd:
         "parejas" -> Games.pairs(a, rnd, if (mix) 1 else 2, level + 2).map { GItem.Pairs(game, it) }
         "causa" -> Games.causes(a, rnd, if (mix) 1 else 2, level + 2).map { GItem.Pairs(game, it) }
         "vf" -> Games.trueFalse(a, rnd, if (mix) 6 else 10).map { GItem.TrueFalse(game, it, if (level >= 3) 12 else 0) }
+        "intruso" -> Games.intruder(a, rnd, if (mix) 3 else 6, if (level >= 3) 4 else 3).map { GItem.Choice(game, it, false) }
+        "parte" -> Games.partOf(a, rnd, if (mix) 3 else 6, if (level == 1) 2 else if (level == 2) 3 else 4).map { GItem.Choice(game, it, false) }
+        "explica" -> Games.explain(a, rnd, if (mix) 1 else 3).map { GItem.Explain(game, it, hint = level == 1) }
+        "relampago" -> when (level) {
+            1 -> Games.flash(a, rnd, if (mix) 2 else 5, 3, 2, 0.8)
+            2 -> Games.flash(a, rnd, if (mix) 2 else 5, 3, 3, 1.0)
+            else -> Games.flash(a, rnd, if (mix) 2 else 5, 4, 4, 1.3)
+        }.map { GItem.Flash(game, it) }
         else -> emptyList()
     }
 }
@@ -230,19 +267,22 @@ fun GamePlayer(vm: HiloViewModel, book: Book, a: Analysis, key: String, onClose:
     val haptic = LocalHapticFeedback.current
     var seed by remember { mutableIntStateOf(Random.nextInt()) }
     val prog = remember { loadProgress(vm) }
-    // Juegos de la ronda: en el mixto, tres disponibles, empezando por los que menos jugaste
-    val plan = remember(seed) {
-        if (key != "mix") listOf(key) else {
-            val av = Games.available(a)
-            Games.ALL.filter { (av[it.key] ?: 0) >= Games.minimum(it.key) }.shuffled(Random(seed))
-                .sortedBy { prog.plays[it.key] ?: 0 }.take(3).map { it.key }
+    // Juegos de la ronda: en el mixto, tres disponibles, empezando por los que menos jugaste.
+    // Se arma fuera del hilo de la pantalla (en un libro grande, buscar los reactivos tarda).
+    val round by produceState<Pair<List<String>, List<GItem>>?>(null, seed) {
+        value = withContext(Dispatchers.Default) {
+            val plan = if (key != "mix") listOf(key) else {
+                val av = Games.available(a)
+                Games.ALL.filter { (av[it.key] ?: 0) >= Games.minimum(it.key) }.shuffled(Random(seed))
+                    .sortedBy { prog.plays[it.key] ?: 0 }.take(3).map { it.key }
+            }
+            val rnd = Random(seed)
+            plan to plan.flatMap { g -> runCatching { buildItems(a, g, prog.level(g), key == "mix", rnd) }.getOrDefault(emptyList()) }
         }
     }
-    val startLevels = remember(seed) { plan.associateWith { prog.level(it) } }
-    val items = remember(seed) {
-        val rnd = Random(seed)
-        plan.flatMap { g -> buildItems(a, g, prog.level(g), key == "mix", rnd) }
-    }
+    val plan = round?.first.orEmpty()
+    val items = round?.second.orEmpty()
+    val startLevels = remember(round) { plan.associateWith { prog.level(it) } }
     var idx by remember(seed) { mutableIntStateOf(0) }
     var points by remember(seed) { mutableIntStateOf(0) }
     var streak by remember(seed) { mutableIntStateOf(0) }
@@ -271,6 +311,8 @@ fun GamePlayer(vm: HiloViewModel, book: Book, a: Analysis, key: String, onClose:
                 val (ok, tot) = got[g] ?: (0 to 0)
                 prog.levels[g] = Games.nextLevel(prog.level(g), ok, tot)
                 prog.plays[g] = (prog.plays[g] ?: 0) + 1
+                prog.right[g] = (prog.right[g] ?: 0) + ok
+                prog.asked[g] = (prog.asked[g] ?: 0) + tot
             }
             val bestKey = if (key == "mix") "mix" else key
             if (points > (prog.best[bestKey] ?: 0)) prog.best[bestKey] = points
@@ -281,6 +323,10 @@ fun GamePlayer(vm: HiloViewModel, book: Book, a: Analysis, key: String, onClose:
 
     val title = if (key == "mix") "Entrenamiento" else Games.info(key).let { "${it.emoji} ${it.title}" }
     OverlayFrame(title, onClose = onClose) {
+        if (round == null) {
+            Text("Armando la ronda con tu texto…", color = c.muted)
+            return@OverlayFrame
+        }
         if (items.isEmpty()) {
             Text("Este documento no alcanza para armar una ronda de este juego. Prueba con otro juego o con un texto más largo.", color = c.muted)
             return@OverlayFrame
@@ -306,6 +352,8 @@ fun GamePlayer(vm: HiloViewModel, book: Book, a: Analysis, key: String, onClose:
             is GItem.Order -> OrderGame(vm, book, item, onDone = { s, m -> record(item, s, m) }, onNext = { next() })
             is GItem.Pairs -> PairsGame(item, onDone = { s, m -> record(item, s, m) }, onNext = { next() })
             is GItem.TrueFalse -> TrueFalseGame(vm, book, item, onDone = { s, m -> record(item, s, m) }, onNext = { next() })
+            is GItem.Explain -> ExplainGame(vm, book, item, onDone = { s, m -> record(item, s, m) }, onNext = { next() })
+            is GItem.Flash -> FlashGame(vm, book, item, onDone = { s, m -> record(item, s, m) }, onNext = { next() })
         }
     }
 }
@@ -403,6 +451,8 @@ private fun ChoiceGame(vm: HiloViewModel, book: Book, item: GItem.Choice, onDone
 
     val miss = when (item.game) {
         "palabra" -> Miss(q.prompt, q.para, q.prompt.replace(Regex("_{3,}"), "[ … ]"), right, "cloze")
+        "intruso" -> Miss(q.note, q.para, "¿Qué une a ${q.options.filterIndexed { i, _ -> i != q.answer }.joinToString(", ") { "«$it»" }} en el texto?", q.source.ifBlank { q.note }, "qa")
+        "parte" -> Miss(q.prompt, q.para, "¿En qué parte del texto se dice esto? «${q.prompt.take(200)}»", right, "qa")
         "autor" -> Miss(q.prompt, q.para, "¿Quién sostiene esto? " + q.prompt.replace(Regex("_{3,}"), "…"), right, "qa")
         else -> Miss(q.prompt, q.para, q.prompt.replace("¿Qué oración une", "¿Qué une").replace("?", " en el texto?"), q.source, "qa")
     }
@@ -411,11 +461,13 @@ private fun ChoiceGame(vm: HiloViewModel, book: Book, item: GItem.Choice, onDone
         when (item.game) {
             "palabra" -> if (item.typed) "Escribe la palabra que falta" else "¿Qué palabra falta?"
             "autor" -> "¿Qué autor va en el espacio?"
+            "intruso" -> "Tres de estos conceptos van juntos en tu texto. Uno no."
+            "parte" -> "¿De qué capítulo sale esta oración?"
             else -> "Elige la oración que conecta las dos ideas"
         },
         color = c.muted, fontSize = 14.sp,
     )
-    PromptCard { BlankText(q.prompt, if (item.game == "puente") 19 else 18) }
+    PromptCard { BlankText(q.prompt, when (item.game) { "puente" -> 19; "intruso" -> 21; else -> 18 }) }
 
     if (item.typed) {
         OutlinedTextField(
@@ -457,6 +509,8 @@ private fun ChoiceGame(vm: HiloViewModel, book: Book, item: GItem.Choice, onDone
             detail = when (item.game) {
                 "puente" -> if (ok) "Esa oración nombra los dos conceptos juntos. " + q.note else q.note
                 "palabra" -> (if (item.typed && !ok) "La respuesta era «$right». " else "") + q.note
+                "intruso" -> q.note + if (q.source.isNotBlank()) "\n\nEn el texto: «${q.source}»" else ""
+                "parte" -> q.note
                 else -> if (ok) "" else "La oración completa: «${q.source}»"
             },
             para = q.para, card = miss, onNext = onNext,
@@ -566,6 +620,7 @@ private fun PairsGame(item: GItem.Pairs, onDone: (Double, Miss?) -> Unit, onNext
     var sel by remember(q) { mutableIntStateOf(-1) }               // concepto elegido
     val matched = remember(q) { mutableStateListOf<Int>() }
     var errors by remember(q) { mutableIntStateOf(0) }
+    var firstFailed by remember(q) { mutableIntStateOf(-1) }        // la primera pareja que costó: esa va a la tarjeta
     var wrongFlash by remember(q) { mutableIntStateOf(-1) }
     var done by remember(q) { mutableStateOf(false) }
     val colors = listOf(c.lines[3], c.lines[1], c.lines[4], c.lines[2], c.lines[0])
@@ -596,11 +651,12 @@ private fun PairsGame(item: GItem.Pairs, onDone: (Double, Miss?) -> Unit, onNext
                         if (matched.size == n) {
                             done = true
                             val s = ((n - errors).coerceAtLeast(0)).toDouble() / n
-                            onDone(s, if (errors > 0) Miss(q.left.first(), q.paras.first(),
-                                if (isCause) "¿Qué provoca esto? ${q.left.first()}" else "¿Qué significa «${q.left.first()}» en el texto?",
-                                q.right.first(), "qa") else null)
+                            val f = firstFailed.coerceAtLeast(0)
+                            onDone(s, if (errors > 0) Miss(q.left[f], q.paras[f],
+                                if (isCause) "¿Qué provoca esto? ${q.left[f]}" else "¿Qué significa «${q.left[f]}» en el texto?",
+                                q.right[f], "qa") else null)
                         }
-                    } else { errors++; wrongFlash = j }
+                    } else { errors++; wrongFlash = j; if (firstFailed < 0) firstFailed = sel }
                 } else Modifier).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -686,6 +742,171 @@ private fun TrueFalseGame(vm: HiloViewModel, book: Book, item: GItem.TrueFalse, 
     }
 }
 
+// ---------- explícalo con tus palabras ----------
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ExplainGame(vm: HiloViewModel, book: Book, item: GItem.Explain, onDone: (Double, Miss?) -> Unit, onNext: () -> Unit) {
+    val c = LocalHilo.current
+    val q = item.q
+    var typed by remember(q) { mutableStateOf("") }
+    var shown by remember(q) { mutableStateOf(false) }
+    val words = typed.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+    val miss = Miss("Explica «${q.concept}»", q.para, "Explica con tus palabras: ¿qué es «${q.concept}» en el texto y con qué se relaciona?",
+        q.sources.first() + if (q.keywords.isNotEmpty()) " (Se relaciona con: ${q.keywords.joinToString(", ")})" else "", "qa")
+
+    fun compare(gaveUp: Boolean) {
+        shown = true
+        val cov = if (gaveUp) 0 else Games.covered(typed, q.keywords).size
+        onDone(if (!gaveUp && Games.explainOk(typed, q.keywords)) 1.0 else cov.toDouble() / q.keywords.size.coerceAtLeast(1) * 0.8, miss)
+    }
+
+    Text("Escribe en dos o tres frases qué es y con qué se relaciona en tu texto. No hace falta que sea perfecto.", color = c.muted, fontSize = 14.sp, lineHeight = 19.sp)
+    PromptCard {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(q.concept, color = c.ink, fontFamily = Fonts.display, fontWeight = FontWeight.Bold, fontSize = 26.sp)
+            if (item.hint && !shown) Text("Pista: en el texto aparece junto a «${q.keywords.first()}».", color = c.muted, fontSize = 13.sp)
+        }
+    }
+    OutlinedTextField(
+        typed, { typed = it }, enabled = !shown, label = { Text("Con tus palabras") }, minLines = 3, maxLines = 7,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    if (!shown) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(
+            onClick = { compare(false) }, enabled = words >= 3,
+            modifier = Modifier.weight(1f).height(50.dp), colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.accentInk),
+        ) { Text("Comparar con el texto") }
+        OutlinedButton(onClick = { compare(true) }, modifier = Modifier.height(50.dp)) { Text("No sé", color = c.ink) }
+    }
+    if (shown) {
+        val cov = Games.covered(typed, q.keywords).toSet()
+        val ok = typed.isNotBlank() && Games.explainOk(typed, q.keywords)
+        Text("Ideas que lo acompañan en el texto", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            q.keywords.forEachIndexed { i, k ->
+                val hit = i in cov
+                Text(
+                    (if (hit) "✓ " else "") + k, color = c.ink, fontSize = 14.sp, fontWeight = if (hit) FontWeight.Bold else FontWeight.Normal,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (hit) c.lines[1].copy(alpha = 0.18f) else c.chip)
+                        .border(1.dp, if (hit) c.lines[1] else Color.Transparent, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+        }
+        Feedback(
+            vm, book, ok,
+            headline = when {
+                typed.isBlank() -> "Así lo dice el texto"
+                ok -> "¡Bien explicado! Nombraste ${cov.size} de ${q.keywords.size} ideas"
+                cov.isNotEmpty() -> "Vas bien: nombraste ${cov.size} de ${q.keywords.size}"
+                else -> "Compara con lo que dice el texto"
+            },
+            detail = q.sources.joinToString("\n\n") { "«$it»" } +
+                if (!ok) "\n\nVuelve a intentarlo mañana: explicarlo otra vez, con lo que ahora sabes, es lo que lo fija." else "",
+            para = q.para, card = miss, onNext = onNext,
+        )
+    }
+}
+
+// ---------- lectura relámpago ----------
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FlashGame(vm: HiloViewModel, book: Book, item: GItem.Flash, onDone: (Double, Miss?) -> Unit, onNext: () -> Unit) {
+    val c = LocalHilo.current
+    val q = item.q
+    var phase by remember(q) { mutableIntStateOf(0) }            // 0 listo, 1 leyendo, 2 marcando, 3 corregido
+    var left by remember(q) { mutableIntStateOf(q.seconds * 10) }
+    val marked = remember(q) { mutableStateListOf<Int>() }
+
+    if (phase == 1) LaunchedEffect(q) {
+        while (left > 0) { delay(100); left-- }
+        phase = 2
+    }
+
+    when (phase) {
+        0 -> {
+            Text("Vas a tener ${q.seconds} segundos para leer una oración. Después se esconde y marcas qué conceptos tenía.", color = c.muted, fontSize = 14.sp, lineHeight = 19.sp)
+            Button(
+                onClick = { phase = 1 }, modifier = Modifier.fillMaxWidth().height(56.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.accentInk), shape = RoundedCornerShape(16.dp),
+            ) { Text("Estoy listo: mostrar", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+        }
+        1 -> {
+            Text("Lee con atención…", color = c.muted, fontSize = 14.sp)
+            LinearProgressIndicator(
+                progress = { left / (q.seconds * 10f) }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
+                color = if (left < 20) c.lines[0] else c.lines[2], trackColor = c.line,
+            )
+            PromptCard { Text(q.passage, color = c.ink, fontSize = 20.sp, lineHeight = 29.sp) }
+            TextButton(onClick = { phase = 2 }) { Text("Ya la leí") }
+        }
+        else -> {
+            if (phase == 3) PromptCard {
+                // La oración de nuevo, con los conceptos que estaban resaltados
+                val present = q.present.map { q.options[it] }
+                val s = buildAnnotatedString {
+                    val t = q.passage
+                    val marks = present.mapNotNull { w -> Games.findWord(t, w) }.sortedBy { it.first }
+                    var last = 0
+                    marks.forEach { r ->
+                        if (r.first < last) return@forEach
+                        append(t.substring(last, r.first))
+                        withStyle(SpanStyle(color = c.accent, fontWeight = FontWeight.Bold)) { append(t.substring(r.first, r.last + 1)) }
+                        last = r.last + 1
+                    }
+                    append(t.substring(last))
+                }
+                Text(s, color = c.ink, fontSize = 17.sp, lineHeight = 25.sp)
+            } else Text("¿Cuáles estaban en la oración? Marca ${pl(q.present.size, "concepto", "conceptos")}.", color = c.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                q.options.forEachIndexed { i, o ->
+                    val on = i in marked
+                    val inside = i in q.present
+                    val (bg, bd) = when {
+                        phase < 3 -> (if (on) c.accent else c.chip) to (if (on) c.accent else Color.Transparent)
+                        on && inside -> c.lines[1].copy(alpha = 0.18f) to c.lines[1]
+                        on -> c.lines[0].copy(alpha = 0.14f) to c.lines[0]
+                        inside -> c.surface to c.lines[2]
+                        else -> c.surface to Color.Transparent
+                    }
+                    val mark = when { phase < 3 -> ""; on && inside -> "✓ "; on -> "✗ "; inside -> "· "; else -> "" }
+                    Text(
+                        mark + o, color = if (phase < 3 && on) c.accentInk else c.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(bg).border(1.5.dp, bd, RoundedCornerShape(14.dp))
+                            .then(if (phase == 2) Modifier.clickable { if (on) marked.remove(i) else marked.add(i) } else Modifier)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    )
+                }
+            }
+            if (phase == 2) Button(
+                onClick = {
+                    phase = 3
+                    val sc = Games.flashScore(q, marked.toSet())
+                    onDone(sc, null)
+                },
+                enabled = marked.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.accentInk), shape = RoundedCornerShape(16.dp),
+            ) { Text("Comprobar", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+            if (phase == 3) {
+                val sc = Games.flashScore(q, marked.toSet())
+                val hits = marked.count { it in q.present }
+                val falseMarks = marked.count { it !in q.present }
+                Feedback(
+                    vm, book, sc >= 0.99,
+                    headline = when { sc >= 0.99 -> "¡Todos, sin errores!"; hits > 0 -> "Encontraste $hits de ${q.present.size}"; else -> "Esta vez se escaparon" },
+                    detail = buildList {
+                        if (falseMarks > 0) add(if (falseMarks == 1) "Marcaste uno que no estaba (✗)." else "Marcaste $falseMarks que no estaban (✗).")
+                        if (hits < q.present.size) add("Los que faltaron van con un punto.")
+                        if (sc >= 0.99) add("Leer buscando algo concreto es lo que mantiene la atención en el texto.")
+                    }.joinToString(" "),
+                    para = q.para, card = null, onNext = onNext,
+                )
+            }
+        }
+    }
+}
+
 // ---------- resumen de la ronda ----------
 
 @Composable
@@ -748,13 +969,15 @@ private fun RoundSummary(
                 }
             }
         }
-        if (misses.size > 1) TextButton(onClick = {
+        var allSaved by remember(misses.size) { mutableStateOf(false) }
+        if (misses.size > 1) TextButton(enabled = !allSaved, onClick = {
+            allSaved = true
             misses.forEach { m ->
                 if (vm.study.cards.none { it.bookId == book.id && it.front == m.front }) vm.study.add(StudyCard(vm.study.newId(), book.id, m.kind, m.front, m.back, context = m.label,
                     source = if (m.para >= 0) "párrafo ${m.para + 1}" else "", sourcePos = m.para, sourceFlow = true, due = today(), created = System.currentTimeMillis()))
             }
             vm.toast = "Listo: ${pl(misses.size, "tarjeta", "tarjetas")} para el repaso."
-        }) { Text("Hacer tarjetas de todo lo que fallé") }
+        }) { Text(if (allSaved) "Tarjetas creadas" else "Hacer tarjetas de todo lo que fallé") }
     }
 
     Button(

@@ -6,6 +6,22 @@ object Changelog {
 
     val versions = listOf(
         Version(
+            41, "2.9", "29 nov 2026", "Cuatro juegos nuevos",
+            added = listOf(
+                "El intruso: tres conceptos que van juntos en tu texto y uno que no. Agrupar ideas ordena lo que sabes.",
+                "¿De qué parte es?: ubica cada idea en su capítulo, para armar el mapa del libro completo.",
+                "Explícalo con tus palabras: escribes lo que sabes de un concepto y Hilo te muestra qué ideas del texto nombraste y cuáles te faltaron.",
+                "Lectura relámpago: lees una oración unos segundos y marcas qué conceptos tenía. Un calentamiento de atención.",
+                "Meta del día en los juegos y el porcentaje de aciertos de cada juego.",
+            ),
+            fixed = listOf(
+                "Los juegos se preparan sin trabar la pantalla, también en libros muy largos.",
+                "Concepto y definición: la tarjeta que se crea al fallar es la de la pareja que fallaste (antes era siempre la primera).",
+                "«Hacer tarjetas de todo lo que fallé» ya no se puede tocar dos veces.",
+                "Los juegos eligen mejor los conceptos: sin verbos ni adjetivos sueltos como opciones.",
+            ),
+        ),
+        Version(
             40, "2.8", "29 nov 2026", "Juegos con tu texto",
             added = listOf(
                 "Juegos con tu texto: ocho juegos cortos hechos con el documento que estudias, para comprender, conectar ideas y recordar. En la sala de estudio (pestaña «🎮 Juegos») o en Estudiar → «Juegos con tus textos».",

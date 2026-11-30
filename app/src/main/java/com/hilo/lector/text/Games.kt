@@ -38,6 +38,12 @@ data class GPairs(val left: List<String>, val right: List<String>, val paras: Li
 /** Verdadero o falso: si es falso, qué palabra se cambió por cuál. */
 data class GTrueFalse(val statement: String, val isTrue: Boolean, val original: String, val para: Int, val swapped: Pair<String, String>? = null)
 
+/** Explícalo con tus palabras: el concepto, las ideas del texto que lo acompañan y de dónde salen. */
+data class GExplain(val concept: String, val keywords: List<String>, val sources: List<String>, val para: Int)
+
+/** Lectura relámpago: el pasaje, las opciones y cuáles estaban en el pasaje. */
+data class GFlash(val passage: String, val options: List<String>, val present: Set<Int>, val para: Int, val seconds: Int)
+
 /** Un juego del apartado. */
 data class GameInfo(val key: String, val emoji: String, val title: String, val what: String, val why: String, val skill: String)
 
@@ -83,27 +89,59 @@ object Games {
             "Ordenar en el tiempo arma el hilo de la historia: qué vino antes y qué fue respuesta a qué.",
             "Comprensión",
         ),
+        GameInfo(
+            "intruso", "🕵️", "El intruso", "Tres conceptos van juntos en tu texto y uno no: encuéntralo.",
+            "Agrupar ideas por lo que comparten es armar categorías: así se ordena lo que sabes y se recuerda mejor.",
+            "Conexiones",
+        ),
+        GameInfo(
+            "parte", "🗂️", "¿De qué parte es?", "Ubica cada idea en el capítulo del que sale.",
+            "Saber dónde va cada idea arma el mapa del texto completo: ayuda a no mezclar temas y a encontrar rápido lo que buscas.",
+            "Comprensión",
+        ),
+        GameInfo(
+            "explica", "💬", "Explícalo con tus palabras", "Escribe lo que sabes de un concepto y compáralo con el texto.",
+            "Explicar con tus palabras (autoexplicación) obliga a unir lo nuevo con lo que ya sabes; comparar después muestra qué te faltó.",
+            "Retención",
+        ),
+        GameInfo(
+            "relampago", "👁️", "Lectura relámpago", "Lee la oración antes de que se esconda y marca qué conceptos tenía.",
+            "Leer con un objetivo y poco tiempo entrena a sostener la atención en lo que lees. Es un calentamiento: lo que más fija son los otros juegos.",
+            "Atención",
+        ),
     )
 
     fun info(key: String) = ALL.first { it.key == key }
 
     /** Cuántos reactivos se pueden armar de cada juego con este texto (0 = no alcanza). */
-    fun available(a: Analysis): Map<String, Int> = mapOf(
-        "palabra" to clozePool(a).size,
-        "orden" to orderPool(a, 3).size,
-        "puente" to bridgePool(a).size,
-        "parejas" to pairSource(a).size,
-        "vf" to clozePool(a).size,
-        "causa" to causePool(a).size,
-        "autor" to authorPool(a).size,
-        "fechas" to a.timeline.filter { it.para >= 0 }.distinctBy { it.year }.distinctBy { it.text }.size,
+    fun available(a: Analysis): Map<String, Int> = synchronized(availCache) { availCache[a] } ?: COUNTERS.mapValues { (_, f) -> f(a) }.also {
+        synchronized(availCache) { availCache[a] = it }
+    }
+
+    /** Un análisis no cambia: se cuenta una sola vez (en un libro grande tarda casi un segundo). */
+    private val availCache = java.util.WeakHashMap<Analysis, Map<String, Int>>()
+
+    internal val COUNTERS: Map<String, (Analysis) -> Int> = linkedMapOf(
+        "palabra" to { a -> clozePool(a).size },
+        "orden" to { a -> orderPool(a, 3).size },
+        "puente" to { a -> bridgePool(a).size },
+        "parejas" to { a -> pairSource(a).size },
+        "vf" to { a -> clozePool(a).size },
+        "causa" to { a -> causePool(a).size },
+        "autor" to { a -> authorPool(a).size },
+        "fechas" to { a -> a.timeline.filter { it.para >= 0 }.distinctBy { it.year }.distinctBy { it.text }.size },
+        "intruso" to { a -> intruderPool(a).size },
+        "parte" to { a -> partPool(a).size },
+        "explica" to { a -> explainPool(a).size },
+        "relampago" to { a -> flashPool(a).size },
     )
 
     /** El mínimo para que el juego tenga sentido. */
     fun minimum(key: String) = when (key) {
         "orden" -> 1          // cada reactivo es un párrafo entero
-        "puente" -> 2
+        "puente", "intruso" -> 2
         "fechas" -> 4
+        "parte" -> 4
         else -> 3
     }
 
@@ -505,5 +543,237 @@ object Games {
             val pick = ev.shuffled(rnd).take(per).sortedBy { it.year }
             GOrder(pick.map { e -> clip(YEARS.replace(e.text.replace(e.label, "____", ignoreCase = true), "____"), 200) }, pick.map { it.label }, pick.first().para)
         }.distinctBy { it.labels }
+    }
+
+    // ---------- conceptos que van juntos ----------
+
+    /** Sustantivos comunes (sin nombres propios, adjetivos ni verbos): los que se pueden agrupar. */
+    private fun nouns(a: Analysis): List<Term> = concepts(a).filter { kind(it.label) in 0..4 && it.count >= 2 && nounLike(a, it.label) }.take(80)
+
+    private val ARTICLE_NOUN = Regex("(?<![\\p{L}])(?:el|la|los|las|un|una|del|al)\\s+(\\p{L}+)", RegexOption.IGNORE_CASE)
+    private val nounCache = java.util.WeakHashMap<Analysis, Set<String>>()
+
+    /** Palabras que en el texto aparecen después de un artículo («la sociedad», «los obreros»): sustantivos casi seguro. */
+    private fun afterArticle(a: Analysis): Set<String> = synchronized(nounCache) { nounCache[a] } ?: HashSet<String>().also { set ->
+        for (s in a.sentences) ARTICLE_NOUN.findAll(s.text).forEach { set.add(Analyzer.plain(it.groupValues[1].lowercase())) }
+        synchronized(nounCache) { nounCache[a] = set }
+    }
+
+    /** Sustantivo: va después de un artículo (o su singular/plural) y no termina como verbo o adjetivo. */
+    private fun nounLike(a: Analysis, label: String): Boolean {
+        val l = Analyzer.plain(label.lowercase())
+        if (VERBISH.containsMatchIn(l)) return false
+        val set = afterArticle(a)
+        return l in set || (l + "s") in set || (l + "es") in set || l.removeSuffix("s") in set || l.removeSuffix("es") in set
+    }
+
+    /** Terminaciones de verbo conjugado o adjetivo que «kind» no atrapa («hacemos», «evidente», «relevantes»). */
+    private val VERBISH = Regex("(amos|emos|imos|ente|entes|ante|antes|aron|ieron|aste|iste)$")
+
+    /** En cuántas oraciones aparece cada par de conceptos. */
+    private fun cooccurrence(a: Analysis, keys: Set<String>): Map<String, Map<String, Int>> {
+        val co = HashMap<String, HashMap<String, Int>>()
+        for (s in a.sentences) {
+            val ks = s.keys.filter { it in keys }
+            if (ks.size < 2) continue
+            for (x in ks) { val m = co.getOrPut(x) { HashMap() }; for (y in ks) if (x != y) m[y] = (m[y] ?: 0) + 1 }
+        }
+        return co
+    }
+
+    private fun stemOf(w: String) = Analyzer.plain(w.lowercase()).let { it.take(minOf(it.length, if (it.length > 6) it.length - 2 else it.length)) }
+
+    /** Dos conceptos que son casi la misma palabra («clase» y «clases sociales», «trabajo» y «trabajador»). */
+    private fun alike(x: String, y: String): Boolean {
+        val a = Analyzer.plain(x.lowercase()); val b = Analyzer.plain(y.lowercase())
+        val n = minOf(a.length, b.length, 5)
+        return a.take(n) == b.take(n)
+    }
+
+    // ---------- El intruso ----------
+
+    private data class IntruderSeed(val group: List<Term>, val odd: Term, val proof: Sent?)
+
+    private fun intruderPool(a: Analysis, size: Int = 3): List<IntruderSeed> {
+        val cs = nouns(a)
+        if (cs.size < size + 3) return emptyList()
+        val co = cooccurrence(a, cs.map { it.key }.toSet())
+        fun c(x: Term, y: Term) = co[x.key]?.get(y.key) ?: 0
+        val out = ArrayList<IntruderSeed>()
+        val usedHubs = HashSet<String>()
+        for (hub in cs) {
+            if (hub.key in usedHubs) continue
+            val group = arrayListOf(hub)
+            for (nb in cs.filter { it.key != hub.key && c(hub, it) >= 2 }.sortedByDescending { c(hub, it) }) {
+                if (group.size >= size) break
+                if (group.any { alike(it.label, nb.label) }) continue
+                if (group.all { c(it, nb) >= 1 }) group.add(nb)
+            }
+            if (group.size < size) continue
+            // El intruso: un concepto igual de importante que nunca aparece con ninguno del grupo
+            val odd = cs.filter { o -> group.none { it.key == o.key || c(it, o) > 0 || alike(it.label, o.label) } }
+                .sortedByDescending { it.count }.take(6).randomOrNull(Random(hub.key.hashCode())) ?: continue
+            val proof = a.sentences.filter { good(it) }.maxByOrNull { s -> group.count { it.key in s.keys } }
+            out.add(IntruderSeed(group, odd, proof))
+            usedHubs.addAll(group.map { it.key })
+            if (out.size >= 30) break
+        }
+        return out
+    }
+
+    fun intruder(a: Analysis, rnd: Random, n: Int, size: Int): List<GChoice> {
+        val pool = intruderPool(a, size).ifEmpty { intruderPool(a, 3) }
+        return pool.shuffled(rnd).distinctBy { it.odd.key }.take(n).map { sd ->
+            val opts = (sd.group + sd.odd).map { it.label }.shuffled(rnd)
+            val g = sd.group.map { "«${it.label}»" }
+            GChoice(
+                prompt = "¿Cuál no va con los demás?",
+                options = opts, answer = opts.indexOf(sd.odd.label),
+                source = sd.proof?.text ?: "", para = sd.proof?.para ?: -1,
+                note = "${g.dropLast(1).joinToString(", ")} y ${g.last()} aparecen juntos en el texto; «${sd.odd.label}» nunca está con ellos.",
+            )
+        }
+    }
+
+    // ---------- ¿De qué parte es? ----------
+
+    private val GENERIC_PART = Regex("^(inicio|parte \\d+|cap[ií]tulo \\d+|secci[oó]n \\d+|\\d+)$", RegexOption.IGNORE_CASE)
+
+    /** Capítulos con título que dice algo («Parte 3» no ayuda a ubicar una idea). */
+    private fun parts(a: Analysis): List<Chapter> =
+        a.guides.map { it.chapter }.filter { it.title.trim().length >= 3 && !GENERIC_PART.matches(it.title.trim()) }.distinctBy { it.title.lowercase() }
+
+    private data class PartSeed(val s: Sent, val chapter: Int, val clue: String)
+
+    private fun partPool(a: Analysis): List<PartSeed> {
+        val chs = parts(a)
+        if (chs.size < 2) return emptyList()
+        fun chOf(p: Int) = chs.indexOfFirst { p >= it.startPara && p < it.endPara }
+        // En qué capítulo aparece cada concepto
+        val per = HashMap<String, IntArray>()
+        val cs = concepts(a).associateBy { it.key }
+        for (s in a.sentences) {
+            val ch = chOf(s.para); if (ch < 0) continue
+            for (k in s.keys) if (k in cs) per.getOrPut(k) { IntArray(chs.size) }[ch]++
+        }
+        val out = ArrayList<PartSeed>()
+        val perCh = IntArray(chs.size)
+        for (s in a.sentences) {
+            if (!good(s)) continue
+            val ch = chOf(s.para); if (ch < 0 || perCh[ch] >= 4) continue
+            // Una pista justa: un concepto de la oración que casi solo aparece en ese capítulo
+            val clue = s.keys.mapNotNull { k -> per[k]?.let { arr -> k to arr } }
+                .filter { (_, arr) -> arr.sum() >= 3 && arr[ch] >= 0.75 * arr.sum() }
+                .maxByOrNull { it.second[ch] }?.first ?: continue
+            // Que la oración no repita el título (sería regalar la respuesta)
+            val titleWords = chs[ch].title.lowercase().split(' ').filter { it.length > 4 }
+            if (titleWords.any { wordRx(it).containsMatchIn(s.text) }) continue
+            if (titleWords.any { alike(it, cs[clue]!!.label) && Analyzer.plain(it).length - Analyzer.plain(cs[clue]!!.label.lowercase()).length in -2..2 }) continue
+            out.add(PartSeed(s, ch, cs[clue]!!.label)); perCh[ch]++
+        }
+        return out
+    }
+
+    fun partOf(a: Analysis, rnd: Random, n: Int, options: Int): List<GChoice> {
+        val chs = parts(a)
+        val pool = partPool(a)
+        // Repartidas entre capítulos, no todas del mismo
+        val picked = pool.shuffled(rnd).groupBy { it.chapter }.values.flatMap { it.withIndex() }.sortedBy { it.index }.map { it.value }.take(n).shuffled(rnd)
+        return picked.map { sd ->
+            val others = chs.indices.filter { it != sd.chapter }.sortedBy { kotlin.math.abs(it - sd.chapter) }.take(options + 1).shuffled(rnd).take(options - 1)
+            val opts = (others + sd.chapter).shuffled(rnd)
+            GChoice(
+                prompt = sd.s.text, options = opts.map { clip(chs[it].title, 70) }, answer = opts.indexOf(sd.chapter),
+                source = sd.s.text, para = sd.s.para,
+                note = "La pista: «${sd.clue}» aparece casi solo en «${clip(chs[sd.chapter].title, 70)}».",
+            )
+        }
+    }
+
+    // ---------- Explícalo con tus palabras ----------
+
+    private fun explainPool(a: Analysis): List<GExplain> {
+        val cs = nouns(a).take(40)
+        if (cs.size < 6) return emptyList()
+        val co = cooccurrence(a, concepts(a).map { it.key }.toSet())
+        val all = concepts(a).associateBy { it.key }
+        val gloss = a.glossary.associateBy { Analyzer.plain(it.term.lowercase()) }
+        val out = ArrayList<GExplain>()
+        val min = if (a.sentences.size < 300) 1 else 2
+        val goodWith = HashMap<String, ArrayList<Sent>>()
+        val want = cs.map { it.key }.toSet()
+        for (s in a.sentences) if (s.keys.any { it in want } && good(s)) for (k in s.keys) if (k in want) goodWith.getOrPut(k) { ArrayList() }.add(s)
+        for (t in cs) {
+            val near = co[t.key].orEmpty().entries.filter { it.value >= min }.sortedByDescending { it.value }
+                .mapNotNull { all[it.key] }.filter { (kind(it.label) == 9 || nounLike(a, it.label)) && !alike(it.label, t.label) }
+                .fold(ArrayList<Term>()) { acc, x -> if (acc.none { alike(it.label, x.label) }) acc.add(x); acc }.take(4)
+            if (near.size < 3) continue
+            val withT = goodWith[t.key].orEmpty()
+            val best = withT.sortedByDescending { s -> near.count { it.key in s.keys } }.take(2)
+            if (best.isEmpty()) continue
+            val def = gloss[Analyzer.plain(t.label.lowercase())]
+            val src = (listOfNotNull(def?.definition?.let { "${t.label}: $it" }) + best.map { it.text }).distinct().take(3).map { clip(it, 260) }
+            out.add(GExplain(t.label, near.map { it.label }, src, def?.para ?: best.first().para))
+            if (out.size >= 30) break
+        }
+        return out
+    }
+
+    fun explain(a: Analysis, rnd: Random, n: Int): List<GExplain> = explainPool(a).shuffled(rnd).take(n)
+
+    /** Qué ideas del texto nombraste, por la raíz («trabajadores» cuenta como «trabajador»; sin tildes). */
+    fun covered(typed: String, keywords: List<String>): List<Int> {
+        val words = Regex("[\\p{L}]+").findAll(typed).map { Analyzer.plain(it.value.lowercase()) }.filter { it.length >= 3 }.toList()
+        return keywords.indices.filter { i ->
+            val st = stemOf(keywords[i])
+            words.any { w -> w.startsWith(st) || (w.length >= 5 && st.startsWith(w)) }
+        }
+    }
+
+    /** Bien explicado: nombra al menos la mitad de las ideas que lo acompañan en el texto. */
+    fun explainOk(typed: String, keywords: List<String>) = keywords.isNotEmpty() && covered(typed, keywords).size * 2 >= keywords.size
+
+    // ---------- Lectura relámpago ----------
+
+    private data class FlashSeed(val s: Sent, val inside: List<String>)
+
+    /** Lo que se puede marcar en la lectura relámpago: nombres propios y sustantivos (no «sostiene» ni «moderna»). */
+    private fun flashConcepts(a: Analysis) = concepts(a).filter { kind(it.label) == 9 || (kind(it.label) in 0..4 && nounLike(a, it.label)) }
+
+    private fun flashPool(a: Analysis): List<FlashSeed> {
+        val cs = flashConcepts(a)
+        val byKey = cs.associateBy { it.key }
+        val out = ArrayList<FlashSeed>()
+        for (s in a.sentences) {
+            if (!good(s) || s.text.length > 220) continue
+            val inside = s.keys.mapNotNull { byKey[it] }.filter { findWord(s.text, it.label) != null }
+                .fold(ArrayList<Term>()) { acc, x -> if (acc.none { alike(it.label, x.label) }) acc.add(x); acc }
+            if (inside.size >= 3) out.add(FlashSeed(s, inside.map { it.label }))
+            if (out.size >= 200) break
+        }
+        return out
+    }
+
+    fun flash(a: Analysis, rnd: Random, n: Int, present: Int, absent: Int, speed: Double): List<GFlash> {
+        val cs = flashConcepts(a)
+        return flashPool(a).shuffled(rnd).distinctBy { it.s.para }.distinctBy { it.s.text }.take(n).mapNotNull { sd ->
+            val inP = sd.inside.shuffled(rnd).take(present)
+            // Los que no estaban: del mismo texto (no se distinguen por «sonar» al tema), pero de otro párrafo
+            val paraKeys = a.sentences.filter { it.para == sd.s.para }.flatMap { it.keys }.toSet()
+            val outP = cs.filter { t -> t.key !in paraKeys && findWord(sd.s.text, t.label) == null && sd.inside.none { alike(it, t.label) } }
+                .take(40).shuffled(rnd).fold(ArrayList<String>()) { acc, x -> if (acc.none { alike(it, x.label) }) acc.add(x.label); acc }.take(absent)
+            if (outP.size < absent.coerceAtMost(2)) return@mapNotNull null
+            val opts = (inP + outP).shuffled(rnd)
+            val words = SPACE.findAll(sd.s.text).count() + 1
+            val secs = ((words * 0.33 + 1.5) / speed).toInt().coerceIn(3, 12)
+            GFlash(sd.s.text, opts, inP.map { opts.indexOf(it) }.toSet(), sd.s.para, secs)
+        }
+    }
+
+    /** Aciertos menos falsas alarmas, sobre lo que había que marcar (de 0 a 1). */
+    fun flashScore(q: GFlash, marked: Set<Int>): Double {
+        val hits = marked.count { it in q.present }
+        val false_ = marked.count { it !in q.present }
+        return ((hits - false_).toDouble() / q.present.size).coerceIn(0.0, 1.0)
     }
 }

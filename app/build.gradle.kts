@@ -12,8 +12,8 @@ android {
         applicationId = "com.hilo.lector"
         minSdk = 26
         targetSdk = 35
-        versionCode = 41
-        versionName = "2.9"
+        versionCode = 42
+        versionName = "2.10"
     }
 
     // Firma fija: así cada versión nueva se instala encima de la anterior sin borrar nada.

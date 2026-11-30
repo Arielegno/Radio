@@ -286,6 +286,17 @@ class StudyStore(ctx: Context) {
 
     fun cardsOf(bookId: String) = cards.filter { it.bookId == bookId }
 
+    /** Tarjetas nuevas que todavía no entraron (un mazo grande de Anki entra de a poco). */
+    fun newAhead(bookId: String? = null, day: Long = today()): Int = cards.count { (bookId == null || it.bookId == bookId) && it.reps == 0 && it.due > day }
+
+    /** Adelanta las próximas nuevas para hoy. */
+    fun pullNew(bookId: String? = null, n: Int, day: Long = today()) {
+        val ids = cards.filter { (bookId == null || it.bookId == bookId) && it.reps == 0 && it.due > day }.sortedWith(compareBy({ it.due }, { it.id })).take(n).map { it.id }.toHashSet()
+        if (ids.isEmpty()) return
+        for (i in cards.indices) if (cards[i].id in ids) cards[i] = cards[i].copy(due = day)
+        save()
+    }
+
     fun add(c: StudyCard) { cards.add(c); save() }
 
     /** Agrega muchas tarjetas de una vez (tarjetas de toda una ley, todos los plazos…). */

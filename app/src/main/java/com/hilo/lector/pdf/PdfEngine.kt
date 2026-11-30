@@ -309,7 +309,7 @@ class PdfEngine(private val ctx: Context, private val file: File, bookId: String
         var cur = ArrayList<Word>()
         fun flush() {
             if (cur.isEmpty()) return
-            val text = cur.joinToString(" ") { it.text }.trim()
+            val text = TextTools.joinLine(cur.map { it.text }, cur.zipWithNext { a, b -> b.x0 - a.x1 }, cur.maxOf { it.h }).trim()
             if (text.isNotEmpty()) {
                 out.add(
                     LineBox(
@@ -386,13 +386,8 @@ class PdfEngine(private val ctx: Context, private val file: File, bookId: String
         val out = ArrayList<String>(pageCount)
         for (p in 0 until pageCount) {
             progress(p, pageCount)
-            val ls = lines(p, allowOcr)
-            // Las líneas con letra bastante más grande que el resto son títulos
-            val hs = ls.map { it.b - it.t }.sorted()
-            val med = if (hs.isEmpty()) 0f else hs[hs.size / 2]
-            out.add(ls.joinToString("\n") { l ->
-                if (ls.size > 3 && med > 0f && (l.b - l.t) > med * 1.35f && l.text.length < 90) "# " + l.text else l.text
-            })
+            // Las líneas con letra bastante más grande que el resto son títulos (ver TextTools.pageText)
+            out.add(TextTools.pageText(lines(p, allowOcr).map { TextTools.PageLine(it.text, it.t, it.b) }))
         }
         return out
     }

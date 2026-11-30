@@ -158,6 +158,64 @@ class LogicTest {
         assertEquals(1, com.hilo.lector.text.Games.nextLevel(2, 2, 10))
     }
 
+    @Test fun documentosReales() {
+        // Títulos de un PDF: se unen los de dos líneas; no son títulos el primer renglón de un párrafo ni los números sueltos
+        fun L(t: String, top: Float, h: Float) = TextTools.PageLine(t, top, top + h)
+        val page = listOf(
+            L("Cuántos cortes", 0.10f, 0.03f), L("debemos hacer", 0.135f, 0.03f),
+            L("Para cortar se usa la mano izquierda y se hacen tres", 0.20f, 0.015f), L("montones sobre la mesa.", 0.22f, 0.015f),
+            L("Las lecturas concretas son aquellas que", 0.26f, 0.03f), L("preguntan por un tema en particular.", 0.30f, 0.015f),
+            L("5", 0.40f, 0.04f), L("Otro renglón del texto normal de la página", 0.50f, 0.015f), L("y uno más para la mediana.", 0.52f, 0.015f),
+        )
+        val txt = TextTools.pageText(page).split("\n")
+        assertTrue(txt.contains("# Cuántos cortes debemos hacer"))
+        assertTrue(txt.none { it == "# 5" || it.startsWith("# Las lecturas") })
+        // Texto girado partido en pedacitos: se descarta
+        val vertical = (0 until 12).map { L(listOf("Se", "mu", "est", "ra t", "al c")[it % 5], 0.1f + it * 0.05f, 0.01f) } + L("Una línea de verdad con texto suficiente", 0.9f, 0.015f)
+        assertEquals("Una línea de verdad con texto suficiente", TextTools.pageText(vertical))
+        // Libro digital mal armado: párrafo cortado al cambiar de página y capítulos que solo están en el índice
+        val paras = listOf(
+            "Índice", "I Prólogo 4", "Autonomía y dignidad 18", "Familia y reproducción 23", "Vanguardia o comunidad 25",
+            "I Prólogo", "Este libro reúne textos escritos en", "distintos momentos de la lucha.",
+            "• Autonomía y dignidad", "La autonomía es una práctica cotidiana.", "Familia y reproducción", "La familia sostiene la vida.",
+            "Vanguardia o comunidad", "Las comunidades deciden en asamblea.",
+        )
+        val t = TextTools.tidy(paras)
+        assertTrue(t.contains("Este libro reúne textos escritos en distintos momentos de la lucha."))
+        assertTrue(t.containsAll(listOf("# I Prólogo", "# Autonomía y dignidad", "# Familia y reproducción", "# Vanguardia o comunidad")))
+        assertTrue(t.count { it.startsWith("# ") } == 4)            // el índice mismo no se marca
+        // Un párrafo de una página entera se parte entre oraciones
+        val long = (1..40).joinToString(" ") { "Esta es la oración número $it del párrafo larguísimo." }
+        assertTrue(TextTools.tidy(listOf(long)).size >= 3)
+        // Escaneo con espacios dentro de las palabras
+        val good = (1..60).joinToString(" ") { "El sistema económico de la sociedad depende del desarrollo para los métodos de crecimiento." }
+        val broken = listOf(good, "E l sistem a económ ico d e l p aís de crecimiento p a ra los m étodos.") + (1..10).map { "d e l sistem a p a ra" }
+        val fixed = TextTools.fixSpaced(broken)
+        assertTrue(fixed[1], fixed[1].contains("sistema económico del") && fixed[1].contains("para los métodos") && fixed[1].contains("de crecimiento"))
+        assertEquals(good, fixed[0])
+        // Un texto normal no se toca
+        val normal = listOf("La sociedad y el estado son dos ideas que a menudo se confunden en el uso cotidiano de la lengua.")
+        assertEquals(normal, TextTools.fixSpaced(normal))
+        // Letras separadas en una línea de PDF: los huecos chicos son dentro de la palabra
+        assertEquals("del sistema económico", TextTools.joinLine(listOf("d", "e", "l", "sistem", "a", "económ", "ico"), listOf(0.5f, 0.5f, 4f, 0.6f, 4.2f, 0.4f), 10f))
+        assertEquals("de la sociedad y el estado hoy", TextTools.joinLine(listOf("de", "la", "sociedad", "y", "el", "estado", "hoy"), listOf(3f, 3f, 3f, 3f, 3f, 3f), 10f))
+        // Glosario: no son términos «De París», «Más importante», «E l descrito» ni listas («son los siguientes:»)
+        val g = Analyzer.findDefinitions(listOf(
+            Sent("La de París fue una masacre comparable a la de Tlatelolco en 1968.", 0, emptySet()),
+            Sent("Lo más importante es que la investigación histórica alcanza las primeras décadas.", 1, emptySet()),
+            Sent("E l descrito es el denominado caso del margen extensivo de la tierra.", 2, emptySet()),
+            Sent("Los datos recolectados son los siguientes:", 3, emptySet()),
+            Sent("La anomia es un estado de desorientación moral de la sociedad.", 4, emptySet()),
+        ), setOf("anomia"))
+        assertEquals(listOf("Anomia"), g.map { it.term })
+        // Direcciones web y futuros no son conceptos
+        val an = Analyzer.analyze(listOf(
+            "El capitalismo tendrá crisis. Ver https://www.clacso.org/libros/capitalismo y www.clacso.org para más.",
+            "El capitalismo deberá cambiar; el capitalismo tendrá que adaptarse a la crisis del capitalismo.",
+        ), emptySet())
+        assertTrue(an.terms.none { it.key in setOf("https", "www", "clacso", "org", "tendrá", "deberá") })
+    }
+
     @Test fun juegosNuevos() {
         val G = com.hilo.lector.text.Games
         val paras = listOf(

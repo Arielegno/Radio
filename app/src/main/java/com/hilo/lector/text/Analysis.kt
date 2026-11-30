@@ -150,10 +150,16 @@ object Analyzer {
         allí ahí acá cuyo dónde aquél aquélla aquéllos ése ésa ésos ésas sino quizá quizás acaso apenas
         hubo había hubiera hubiese habría tenido tuvo sean fuera fuese sería serían estaría estuvo
         dijo decía dice dicen digo cree creo creía queda quedan
+        debido debida debidos debidas veinte treinta cuarenta cincuenta sesenta setenta ochenta noventa cien ciento mil
+        http https www org com html pdf doi isbn
     """.trim().split(com.hilo.lector.text.WS_RX).toSet()
 
     /** Palabras que no aportan contenido: artículos, conectores, adverbios en «-mente» (claramente, precisamente), números. */
-    internal fun isStop(k: String) = k.length < 3 || k in STOP || k.all { it.isDigit() } || (k.length > 7 && k.endsWith("mente"))
+    internal fun isStop(k: String) = k.length < 3 || k in STOP || k.all { it.isDigit() } || (k.length > 7 && k.endsWith("mente")) ||
+        (k.length > 5 && (k.endsWith("rá") || k.endsWith("rán")))   // futuros: «tendrá», «deberá», «podrán»
+
+    /** Direcciones web: «https://www.clacso.org/…» no son palabras del texto. */
+    private val URL_RX = Regex("(?:https?://|www\\.)\\S+|\\b[\\w.-]+\\.(?:com|org|net|edu|gob|gov)(?:/\\S*)?\\b", RegexOption.IGNORE_CASE)
 
     /** La palabra sin tildes ni diéresis («teoría» → «teoria»); la ñ se queda. */
     internal fun plain(k: String): String {
@@ -217,7 +223,7 @@ object Analyzer {
             val p = raw.removePrefix("# ")
             for (s in splitSentences(p)) {
                 sentRaw.add(s to pi)
-                val toks = WORD.findAll(s).map { it.value }.toList()
+                val toks = WORD.findAll(if (s.contains('.') && (s.contains("http") || s.contains("www") || s.contains(".org") || s.contains(".com"))) URL_RX.replace(s, " ") else s).map { it.value }.toList()
                 total += toks.size
                 val low = toks.map { it.lowercase() }
                 for ((i, w) in low.withIndex()) {
@@ -339,7 +345,7 @@ object Analyzer {
         lap("palabras")
         // ---------- oraciones ----------
         val sentences = sentRaw.filter { it.first.length in 25..600 }.map { (s, pi) ->
-            val keys = WORD.findAll(s).map { canon(it.value.lowercase()) }.filter { !isStop(it) }.toHashSet()
+            val keys = WORD.findAll(if (s.contains("http") || s.contains("www")) URL_RX.replace(s, " ") else s).map { canon(it.value.lowercase()) }.filter { !isStop(it) }.toHashSet()
             val low = s.lowercase()
             phrases.forEach { ph -> if (low.contains(ph.key)) keys.add(ph.key) }
             Sent(s, pi, keys)
@@ -449,7 +455,7 @@ object Analyzer {
     }
 
     private val DEF1 = Regex(
-        "^(?:(?:el|la|los|las|un|una|lo)\\s+)?([\\p{L}][\\p{L}\\s-]{2,48}?)\\s+(?:es|son|era|fue|será|se define como|se entiende como|consiste en|se refiere a|significa|alude a|designa|constituye|implica)\\s+(.{15,})$",
+        "^(?:(?:el|la|los|las|un|una|lo)\\s+)?([\\p{L}][\\p{L}\\s-]{2,48}?)\\s+(?:es|son|se define como|se entiende como|consiste en|se refiere a|significa|alude a|designa|constituye|implica)\\s+(.{15,})$",
         RegexOption.IGNORE_CASE,
     )
     private val DEF2 = Regex(
@@ -461,7 +467,14 @@ object Analyzer {
     /** Palabras con las que NO empieza un término definido (demostrativos, pronombres, adverbios). */
     private val NOT_TERM = setOf("esta", "este", "estos", "estas", "esa", "ese", "esos", "esas", "eso", "esto", "aquello", "ello", "ella", "él", "ellos", "ellas",
         "lo", "que", "cual", "quien", "donde", "cuando", "como", "ya", "también", "tambien", "así", "asi", "aquí", "aqui", "hoy", "mi", "su", "sus", "nuestro", "nuestra",
-        "tal", "dicha", "dicho", "dichos", "dichas", "otra", "otro", "otros", "otras", "cada", "todo", "toda", "todos", "todas", "nada", "algo", "mucho", "mucha", "poco", "situación", "situacion", "caso", "problema", "cosa", "hecho")
+        "tal", "dicha", "dicho", "dichos", "dichas", "otra", "otro", "otros", "otras", "cada", "todo", "toda", "todos", "todas", "nada", "algo", "mucho", "mucha", "poco", "situación", "situacion", "caso", "problema", "cosa", "hecho",
+        "presente", "igualmente", "primera", "primero", "primeras", "primeros", "segunda", "segundo", "segundas", "segundos", "última", "último", "últimas", "últimos",
+        "mismo", "misma", "siguiente", "anterior", "consejo", "objetivo", "resultado", "respuesta", "pregunta", "idea", "punto", "tema", "razón", "verdad", "clave",
+        "de", "del", "a", "al", "en", "por", "para", "con", "sin", "pero", "cuanto", "tanto", "más", "menos", "muy", "y", "o", "ni", "aunque", "si",
+        "capítulo", "consecuencia", "lo", "uno", "una")
+    private val ARTICLES = setOf("el", "la", "los", "las", "lo")
+    private val PREPS = setOf("de", "del", "a", "al", "en", "por", "con", "sobre", "entre", "para", "sin", "y")
+    private val ENUM_RX = Regex("^(?:el|la|los|las)\\s+siguientes?\\b|^siguientes?\\b")
     /** Una definición suele empezar con un artículo o una palabra que nombra («un conjunto», «la facultad»…). */
     private val DEF_START = setOf("un", "una", "unos", "unas", "el", "la", "los", "las", "aquel", "aquella", "aquello", "aquellos", "aquellas", "lo", "todo", "toda", "cualquier", "cualquiera", "uno", "parte", "conjunto", "acción", "accion", "acto", "proceso", "facultad", "capacidad", "derecho", "instrumento", "medio", "forma", "tipo", "rama", "ciencia", "disciplina", "estudio", "relación", "relacion", "estado", "situación", "situacion", "principio", "norma", "regla")
     /** Si lo que sigue a «es» es una opinión, no es definición («es particularmente importante»). */
@@ -477,8 +490,13 @@ object Analyzer {
             if (words.size > 5 || words.all { isStop(it.lowercase()) }) continue
             // No es una definición si empieza con «Esta…», «Eso…», «Situación que…», o si lo que sigue es una opinión
             val w0 = words.first().lowercase()
-            if (w0 in NOT_TERM || words.any { it.lowercase() in setOf("que", "cual", "cuales", "donde", "cuando", "quien") }) continue
+            if (w0 in NOT_TERM || words.any { it.lowercase() in setOf("que", "cual", "cuales", "donde", "cuando", "quien", "no", "sólo", "solo", "también", "siempre", "nunca", "ya") }) continue
+            // Restos de OCR («E l descrito», «É sta») y frases como «CONSISTENCIA La consistencia»
+            if (words.any { it.length == 1 && it.lowercase() != "y" }) continue
+            if (words.withIndex().any { (i, w) -> i > 0 && w.lowercase() in ARTICLES && words[i - 1].lowercase() !in PREPS }) continue
             val rest = m.groupValues[2].trimStart().lowercase()
+            // «Los datos son los siguientes:» presenta una lista, no define
+            if (ENUM_RX.containsMatchIn(rest) || rest.trimEnd().endsWith(":")) continue
             val strongVerb = STRONG_DEF_RX.containsMatchIn(s.text.take(term.length + 40))
             val r0 = rest.split(com.hilo.lector.text.WS_RX).firstOrNull().orEmpty()
             if (!strongVerb && (r0 in OPINION || r0 !in DEF_START)) continue

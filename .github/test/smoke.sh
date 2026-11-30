@@ -109,6 +109,7 @@ put $F/muestra_teoria.txt files/books/t7.txt
 put $F/muestra.mobi files/books/t8.mobi
 put $F/muestra.cbz files/books/t9.cbz
 put $F/muestra_ley_v2.txt files/books/t10.txt
+put $F/muestra_escaneo.docx files/books/t11.docx
 # La guía de gestos ya vista (se prueba aparte al final)
 cat > /tmp/guias.xml <<'X'
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
@@ -126,7 +127,8 @@ cat > /tmp/lib.json <<'J'
  {"id":"t7","title":"Teoría sociológica de prueba","author":"Varios","type":"txt","file":"t7.txt","added":0},
  {"id":"t8","title":"Libro MOBI de prueba","author":"Émile Durkheim","type":"mobi","file":"t8.mobi","added":0},
  {"id":"t9","title":"Cómic de prueba","type":"comic","file":"t9.cbz","added":0},
- {"id":"t10","title":"Código Procesal reformado","type":"txt","file":"t10.txt","added":0}]
+ {"id":"t10","title":"Código Procesal reformado","type":"txt","file":"t10.txt","added":0},
+ {"id":"t11","title":"Word escaneado de prueba","type":"docx","file":"t11.docx","added":0}]
 J
 put /tmp/lib.json files/library.json
 
@@ -203,6 +205,9 @@ shot 15_indice_epub 3
 back
 open_book "Documento Word de prueba" Word
 shot 16_word 8
+# 2.10: un Word que solo trae fotos de páginas se lee con reconocimiento de texto
+open_book "Word escaneado de prueba" escaneado
+shot 16b_word_escaneado 20
 open_book "Apuntes en Markdown" Markdown
 shot 17_markdown 8
 open_book "Libro FB2 de prueba" FB2

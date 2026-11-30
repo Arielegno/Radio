@@ -223,7 +223,12 @@ object Games {
                 word.last().lowercaseChar() in "aeiouáéíóú" -> word + "s"
                 else -> word + "es"
             }
-            !mPl && wPl -> if (word.endsWith("es") && word.length > 4 && word[word.length - 3].lowercaseChar() !in "aeiouáéíóú") word.dropLast(2) else word.dropLast(1)
+            !mPl && wPl -> when {
+                word.endsWith("ces") && word.length > 4 -> word.dropLast(3) + "z"          // «veces» → «vez», «raíces» → «raíz»
+                word.endsWith("ses") -> word.dropLast(1)                                     // «clases» → «clase» (no «clas»)
+                word.endsWith("es") && word.length > 4 && word[word.length - 3].lowercaseChar() !in "aeiouáéíóú" -> word.dropLast(2)
+                else -> word.dropLast(1)
+            }
             else -> word
         }
         return if (model.first().isUpperCase()) w.replaceFirstChar { it.uppercase() } else w
@@ -550,7 +555,7 @@ object Games {
     /** Sustantivos comunes (sin nombres propios, adjetivos ni verbos): los que se pueden agrupar. */
     private fun nouns(a: Analysis): List<Term> = concepts(a).filter { kind(it.label) in 0..4 && it.count >= 2 && nounLike(a, it.label) }.take(80)
 
-    private val ARTICLE_NOUN = Regex("(?<![\\p{L}])(?:el|la|los|las|un|una|del|al)\\s+(\\p{L}+)", RegexOption.IGNORE_CASE)
+    private val ARTICLE_NOUN = Regex("(?<![\\p{L}])(?:el|la|los|las|un|una|del|al|the|an)\\s+(\\p{L}+)", RegexOption.IGNORE_CASE)
     private val nounCache = java.util.WeakHashMap<Analysis, Set<String>>()
 
     /** Palabras que en el texto aparecen después de un artículo («la sociedad», «los obreros»): sustantivos casi seguro. */

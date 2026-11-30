@@ -6,6 +6,24 @@ object Changelog {
 
     val versions = listOf(
         Version(
+            42, "2.10", "30 nov 2026", "Probado con libros de verdad",
+            added = listOf(
+                "Los Word que son fotos de páginas escaneadas ahora se leen: Hilo reconoce el texto de las fotos.",
+                "Si un libro no marca sus capítulos pero trae un índice con páginas, Hilo los encuentra con el índice.",
+                "Mazos grandes de Anki: las tarjetas nuevas entran de a 20 por día, como en Anki, y puedes pedir 20 más cuando quieras.",
+            ),
+            fixed = listOf(
+                "Escaneos con espacios dentro de las palabras («p a ra», «sistem a»): se unen solos.",
+                "Títulos de los PDF: se unen los de dos líneas y ya no se confunden con números sueltos, el primer renglón de un párrafo, tablas giradas o restos de OCR.",
+                "Libros digitales escaneados: se unen los párrafos cortados al cambiar de página y se parten los párrafos de una página entera.",
+                "Glosario más limpio: sin «términos» como «De París», «Más importante» o listas que empiezan con «son los siguientes:».",
+                "Las direcciones web y los verbos en futuro («tendrá», «deberá») ya no aparecen como conceptos.",
+                "Juegos: las opciones en singular quedan bien escritas («clase», no «clas»).",
+                "Anki: se quita el «Page 02» que algunos mazos traen al frente de cada tarjeta.",
+                "Cómics y mangas: cada página ocupa la mitad de memoria.",
+            ),
+        ),
+        Version(
             41, "2.9", "29 nov 2026", "Cuatro juegos nuevos",
             added = listOf(
                 "El intruso: tres conceptos que van juntos en tu texto y uno que no. Agrupar ideas ordena lo que sabes.",

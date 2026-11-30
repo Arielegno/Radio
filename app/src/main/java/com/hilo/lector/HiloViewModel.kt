@@ -344,7 +344,12 @@ class HiloViewModel(app: Application) : AndroidViewModel(app) {
             busy = null
             r.onSuccess { res ->
                 study.addAll(res.cards)
-                toast = if (res.cards.isEmpty()) "El mazo no tenía tarjetas." else "Importé ${pl(res.cards.size, "tarjeta", "tarjetas")} al mazo «${res.deck}»."
+                val n = res.cards.size
+                toast = when {
+                    n == 0 -> "El mazo no tenía tarjetas."
+                    n > com.hilo.lector.data.AnkiImport.NEW_PER_DAY * 3 -> "Importé ${pl(n, "tarjeta", "tarjetas")} al mazo «${res.deck}». Como en Anki, entran ${com.hilo.lector.data.AnkiImport.NEW_PER_DAY} nuevas por día."
+                    else -> "Importé ${pl(n, "tarjeta", "tarjetas")} al mazo «${res.deck}»."
+                }
             }.onFailure { e ->
                 toast = if (e.message == "nuevo") "Ese mazo viene en el formato nuevo de Anki. En Anki, al exportar, marca «Compatibilidad con versiones anteriores» y vuelve a intentarlo."
                 else "No pude leer ese mazo. Usa un archivo .apkg o .txt exportado desde Anki."
@@ -488,9 +493,15 @@ class HiloViewModel(app: Application) : AndroidViewModel(app) {
                 "pdf" -> {
                     val e = engine ?: return@withContext emptyList()
                     val pages = e.allPagesText(settings.value.ocr, progress)
-                    TextTools.reflow(TextTools.stripRepeats(pages).joinToString("\n"))
+                    TextTools.tocHeadings(TextTools.fixSpaced(TextTools.reflow(TextTools.stripRepeats(pages).joinToString("\n"))))
                 }
-                else -> Formats.paragraphs(book.type, file)
+                else -> Formats.paragraphs(book.type, file).let { ps ->
+                    // Un Word que es solo fotos de páginas escaneadas: se lee el texto de las fotos
+                    if ((book.type == "docx" || book.type == "odt") && ps.sumOf { it.length } < 300 && settings.value.ocr) {
+                        val imgs = com.hilo.lector.pdf.ImageOcr.images(book.type, file)
+                        if (imgs.isEmpty()) ps else ps + runCatching { com.hilo.lector.pdf.ImageOcr.read(file, imgs, progress) }.getOrDefault(emptyList())
+                    } else ps
+                }
             }
             if (paras.isNotEmpty()) {
                 cache.parentFile?.mkdirs()

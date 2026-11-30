@@ -113,7 +113,8 @@ fun ComicView(vm: HiloViewModel, book: Book, s: ReaderSettings, mode: ReadMode, 
                         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
                         var sample = 1
                         while (o.outWidth / (sample * 2) >= wPx * 1.5f) sample *= 2
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+                        // Sin transparencia: la mitad de memoria por página (un tomo de manga trae páginas de 1725×2475)
+                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.RGB_565 })
                     }.getOrNull()
                 }
             }

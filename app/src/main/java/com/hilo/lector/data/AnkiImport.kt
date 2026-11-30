@@ -14,19 +14,30 @@ import java.util.zip.ZipInputStream
 object AnkiImport {
     class Result(val deck: String, val cards: List<StudyCard>)
 
+    private val PAGE_LINE = Regex("(?im)^\\s*(?:page|página|pág\\.?)\\s*(?:no page number|\\d{1,4})\\s*$")
+
+    /** Como en Anki: las tarjetas nuevas entran de a poco (20 por día) para que un mazo de 3.000 no aparezca todo hoy. */
+    const val NEW_PER_DAY = 20
+
     private val CLOZE = Regex("\\{\\{c\\d+::(.*?)(?:::(.*?))?\\}\\}")
 
     private fun clean(html: String): String {
         val withBreaks = html.replace(Regex("(?i)<br\\s*/?>|</div>|</p>"), "\n")
-        return Jsoup.parse(withBreaks).wholeText().replace(Regex("\\[sound:[^]]+]"), "").replace(Regex("\n{3,}"), "\n\n").trim()
+        return Jsoup.parse(withBreaks).wholeText().replace(Regex("\\[sound:[^]]+]"), "")
+            .replace(PAGE_LINE, "")                       // «Page 02»: número de página que algunos generadores pegan al frente
+            .replace(Regex("\n{3,}"), "\n\n").trim()
     }
 
     private fun toCards(deckId: String, rows: List<Pair<String, String>>, start: Long): List<StudyCard> {
         var id = start
-        val t = today()
+        val t0 = today()
+        val spread = rows.size > NEW_PER_DAY * 3
+        var n = 0
         return rows.mapNotNull { (f0, b0) ->
+            val t = if (spread) t0 + n / NEW_PER_DAY else t0
             val front = clean(f0); val back = clean(b0)
             if (front.isBlank()) return@mapNotNull null
+            n++
             val cz = CLOZE.find(f0)
             if (cz != null) {
                 val answer = clean(cz.groupValues[1])

@@ -449,7 +449,10 @@ fun StudyScreen(vm: HiloViewModel, bookId: String?) {
                 // En las pestañas que no son la Ruta, el resumen de hoy se achica a una línea para dejar lugar al contenido
                 val compactTop = current != null && tab != "ruta"
                 item {
-                    if (!compactTop) TodayCard(due.size, study.streak, study.todayCount, onStart = { startReview(SESSION) }, onQuick = { startReview(5) })
+                    if (!compactTop) TodayCard(
+                        due.size, study.streak, study.todayCount, onStart = { startReview(SESSION) }, onQuick = { startReview(5) },
+                        ahead = if (due.isEmpty()) study.newAhead(deck) else 0, onAhead = { study.pullNew(deck, com.hilo.lector.data.AnkiImport.NEW_PER_DAY) },
+                    )
                     else if (due.isNotEmpty()) CompactToday(due.size) { startReview(SESSION) }
                 }
                 // Tarjetas apartadas porque la pregunta estaba mal
@@ -661,7 +664,7 @@ private fun CompactToday(due: Int, onStart: () -> Unit) {
 }
 
 @Composable
-private fun TodayCard(due: Int, streak: Int, todayCount: Int, onStart: () -> Unit, onQuick: () -> Unit) {
+private fun TodayCard(due: Int, streak: Int, todayCount: Int, onStart: () -> Unit, onQuick: () -> Unit, ahead: Int = 0, onAhead: () -> Unit = {}) {
     val c = LocalHilo.current
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(18.dp),
@@ -695,6 +698,11 @@ private fun TodayCard(due: Int, streak: Int, todayCount: Int, onStart: () -> Uni
                 if (due > 5) {
                     OutlinedButton(onClick = onQuick, modifier = Modifier.height(52.dp)) { Text("Solo 5", color = c.ink) }
                 }
+            }
+        } else if (ahead > 0) {
+            // Mazos grandes de Anki: las nuevas entran de a 20 por día, pero se puede pedir más
+            OutlinedButton(onClick = onAhead, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                Text("Aprender ${minOf(ahead, com.hilo.lector.data.AnkiImport.NEW_PER_DAY)} nuevas más", color = c.ink)
             }
         }
     }

@@ -72,7 +72,10 @@ object Formats {
         null
     }
 
-    fun paragraphs(type: String, f: File): List<String> = when (type) {
+    /** Párrafos del libro, ya arreglados (párrafos cortados, capítulos sin marcar). */
+    fun paragraphs(type: String, f: File): List<String> = TextTools.tidy(rawParagraphs(type, f))
+
+    private fun rawParagraphs(type: String, f: File): List<String> = when (type) {
         "epub" -> Epub.paragraphs(f)
         "md" -> markdown(f.readText())
         "html" -> html(Jsoup.parse(f, null))

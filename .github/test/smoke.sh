@@ -373,7 +373,7 @@ shot 74_lista 2
 seek Word
 hold "Documento Word de prueba"
 shot 75_seleccion 2
-tap "Ninguno"
+tap "Todos"
 shot 77_todos 2
 back 2
 tap "Menú"

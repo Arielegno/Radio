@@ -6,9 +6,11 @@ import android.media.AudioTrack
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -28,11 +30,21 @@ import java.net.URL
  * (sherpa-onnx con voces Piper), dentro de la app. La voz se descarga una sola vez.
  */
 object VozPropia {
-    data class Voz(val id: String, val nombre: String, val detalle: String, val archivo: String, val mb: Int)
+    /** supertonic = voces «Estudio» (otro motor, más natural); varias voces vienen en una misma descarga (sid = cuál). */
+    data class Voz(val id: String, val nombre: String, val detalle: String, val archivo: String, val mb: Int, val supertonic: Boolean = false, val sid: Int = 0)
 
+    private const val ESTUDIO = "sherpa-onnx-supertonic-3-tts-int8-2026-05-11"
+    // Medido en la computadora de GitHub (2 núcleos): Claudia, Sara y Ald generan ~26 veces más rápido que lo que dura
+    // la voz; Daniela y las voces Estudio, ~6 veces (en un teléfono sencillo puede quedar justo y por eso se trababa).
     val VOCES = listOf(
-        Voz("daniela", "Daniela", "Mujer · Argentina · calidad alta", "vits-piper-es_AR-daniela-high", 116),
-        Voz("ald", "Ald", "Hombre · México · calidad media", "vits-piper-es_MX-ald-medium", 67),
+        Voz("claudia", "Claudia", "Mujer · México · calidad alta · rápida (recomendada)", "vits-piper-es_MX-claude-high", 67),
+        Voz("sara", "Sara", "Mujer · España · calidad media · rápida", "vits-piper-es_ES-sharvard-medium", 79, sid = 1),
+        Voz("ald", "Ald", "Hombre · México · calidad media · rápida", "vits-piper-es_MX-ald-medium", 67),
+        Voz("daniela", "Daniela", "Mujer · Argentina · calidad alta · lenta en teléfonos sencillos", "vits-piper-es_AR-daniela-high", 116),
+        Voz("estudio_lucia", "Lucía (Estudio)", "Mujer · la más natural · necesita un teléfono potente", ESTUDIO, 140, supertonic = true, sid = 1),
+        Voz("estudio_marta", "Marta (Estudio)", "Mujer · voz más grave · misma descarga que Lucía", ESTUDIO, 140, supertonic = true, sid = 4),
+        Voz("estudio_tomas", "Tomás (Estudio)", "Hombre · misma descarga que Lucía", ESTUDIO, 140, supertonic = true, sid = 5),
+        Voz("estudio_bruno", "Bruno (Estudio)", "Hombre · voz grave · misma descarga que Lucía", ESTUDIO, 140, supertonic = true, sid = 6),
     )
     private const val BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/"
 
@@ -47,7 +59,9 @@ object VozPropia {
     private val dirVoces get() = File(RadioApp.app.filesDir, "voces").apply { mkdirs() }
     private fun dir(v: Voz) = File(dirVoces, v.archivo)
     private fun modelo(v: Voz): File? = dir(v).listFiles()?.firstOrNull { it.name.endsWith(".onnx") }
-    fun instalada(v: Voz): Boolean = modelo(v) != null && File(dir(v), "tokens.txt").exists()
+    private val ARCHIVOS_ESTUDIO = listOf("duration_predictor.int8.onnx", "text_encoder.int8.onnx", "vector_estimator.int8.onnx", "vocoder.int8.onnx", "tts.json", "unicode_indexer.bin", "voice.bin")
+    fun instalada(v: Voz): Boolean =
+        if (v.supertonic) ARCHIVOS_ESTUDIO.all { File(dir(v), it).isFile } else modelo(v) != null && File(dir(v), "tokens.txt").exists()
     fun porId(id: String) = VOCES.firstOrNull { it.id == id }
 
     /** La app pudo cargar el motor (algunos teléfonos muy viejos no lo admiten). */
@@ -88,13 +102,16 @@ object VozPropia {
     }
 
     fun borrar(v: Voz) {
-        if (turno.tryLock()) try { motores.remove(v.id)?.let { try { it.release() } catch (e: Throwable) {} } } finally { turno.unlock() }
+        if (turno.tryLock()) try { motores.remove(v.archivo)?.let { try { it.release() } catch (e: Throwable) {} } } finally { turno.unlock() }
         dir(v).deleteRecursively(); version++
-        if (RadioApp.prefs.str("motorVoz", "") == PREFIJO + v.id) RadioApp.prefs.set("motorVoz", "")
+        // las voces que venían en la misma descarga también se van: si alguna estaba en uso, vuelve la del teléfono
+        val idsIdos = VOCES.filter { it.archivo == v.archivo }.map { it.id }
+        if (RadioApp.prefs.str("motorVoz", "").removePrefix(PREFIJO) in idsIdos) RadioApp.prefs.set("motorVoz", "")
     }
 
     // ---------- Voz ----------
-    // Hasta dos voces cargadas a la vez (para Luna y su compañero sin recargar en cada turno)
+    // Hasta dos voces cargadas a la vez (para Luna y su compañero sin recargar en cada turno).
+    // Se guardan por descarga: dos voces Estudio comparten un solo motor.
     private val motores = LinkedHashMap<String, OfflineTts>()
     private val turno = Mutex()          // el motor genera de a una cosa
     private val altavoz = Mutex()        // y suena de a una cosa
@@ -106,21 +123,37 @@ object VozPropia {
     fun soltarMemoria() { if (!hablando && turno.tryLock()) try { liberar() } finally { turno.unlock() } }
 
     private fun motor(v: Voz, quedarse: Int = if (RadioApp.prefs.bool("dosLocutores", false)) 2 else 1): OfflineTts? {
-        motores[v.id]?.let { return it }
+        motores[v.archivo]?.let { return it }
         while (motores.size >= quedarse) { val k = motores.keys.first(); try { motores.remove(k)?.release() } catch (e: Throwable) {} }
-        val m = modelo(v) ?: return null
+        if (!instalada(v)) return null
         val d = dir(v)
-        val cfg = OfflineTtsConfig(
+        val hilos = maxOf(2, minOf(4, Runtime.getRuntime().availableProcessors() / 2))
+        val cfg = if (v.supertonic) OfflineTtsConfig(
             model = OfflineTtsModelConfig(
-                vits = OfflineTtsVitsModelConfig(model = m.absolutePath, tokens = File(d, "tokens.txt").absolutePath,
+                supertonic = OfflineTtsSupertonicModelConfig(
+                    durationPredictor = File(d, "duration_predictor.int8.onnx").absolutePath, textEncoder = File(d, "text_encoder.int8.onnx").absolutePath,
+                    vectorEstimator = File(d, "vector_estimator.int8.onnx").absolutePath, vocoder = File(d, "vocoder.int8.onnx").absolutePath,
+                    ttsJson = File(d, "tts.json").absolutePath, unicodeIndexer = File(d, "unicode_indexer.bin").absolutePath, voiceStyle = File(d, "voice.bin").absolutePath),
+                numThreads = hilos, debug = false, provider = "cpu"),
+        ) else OfflineTtsConfig(
+            model = OfflineTtsModelConfig(
+                vits = OfflineTtsVitsModelConfig(model = modelo(v)!!.absolutePath, tokens = File(d, "tokens.txt").absolutePath,
                     dataDir = File(d, "espeak-ng-data").takeIf { it.isDirectory }?.absolutePath ?: ""),
-                numThreads = maxOf(2, minOf(4, Runtime.getRuntime().availableProcessors() / 2)), debug = false, provider = "cpu"),
+                numThreads = hilos, debug = false, provider = "cpu"),
             silenceScale = 0.1f,   // menos silencio entre frases
         )
         Reportes.marca("Voz de la app: cargando ${v.nombre}")
-        val t = OfflineTts(assetManager = null, config = cfg); motores[v.id] = t
+        val t = OfflineTts(assetManager = null, config = cfg); motores[v.archivo] = t
         Reportes.marca("Voz de la app: ${v.nombre} cargada")
         return t
+    }
+
+    /** Una frase con la voz elegida. Las voces Estudio necesitan los números escritos con letras. */
+    private fun generarFrase(t: OfflineTts, v: Voz, f: String, velocidad: Float): FloatArray {
+        val vel = velocidad.coerceIn(.5f, 2f)
+        if (!v.supertonic) return t.generate(f, v.sid, vel).samples
+        val g = GenerationConfig().apply { sid = v.sid; speed = vel; numSteps = 5; silenceScale = 0.2f; extra = mapOf("lang" to "es") }
+        return t.generateWithConfig(numerosEnLetras(f), g).samples
     }
 
     private fun frases(limpio: String): List<String> = limpio.split(Regex("(?<=[.!?;])\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
@@ -141,7 +174,7 @@ object VozPropia {
                 for (f in frases(limpio)) {
                     if (!isActive) return@withLock null   // ya no hace falta (se saltó la canción)
                     Reportes.marca("Voz de la app: preparando con ${v.nombre} («${f.take(40)}»)")
-                    val a = t.generate(f, 0, velocidad.coerceIn(.5f, 2f)).samples
+                    val a = generarFrase(t, v, f, velocidad)
                     if (a.isNotEmpty()) partes += a
                 }
                 val total = partes.sumOf { it.size }
@@ -211,11 +244,27 @@ object VozPropia {
                 val cola = java.util.concurrent.LinkedBlockingQueue<FloatArray>()
                 val generadas = java.util.concurrent.atomic.AtomicLong(0)
                 val listo = java.util.concurrent.atomic.AtomicBoolean(false)
+                val lista = frases(limpio)
+                val letrasTotal = lista.sumOf { it.length }.coerceAtLeast(1)
+                val letrasHechas = java.util.concurrent.atomic.AtomicLong(0)
+                val inicio = System.currentTimeMillis()
+                // ¿Ya se puede empezar a sonar sin que la voz se trabe? Si el motor es lento (teléfono sencillo o voz pesada),
+                // se espera a tener guardado lo suficiente para que lo que falta se genere antes de que se acabe lo guardado.
+                fun alcanza(): Boolean {
+                    val audioMs = generadas.get() * 1000.0 / sr
+                    if (audioMs < 1500) return false
+                    val hecho = letrasHechas.get().coerceAtLeast(1)
+                    val falta = (letrasTotal - hecho).coerceAtLeast(0)
+                    val rapidez = audioMs / (System.currentTimeMillis() - inicio).coerceAtLeast(1)   // ms de voz por ms de trabajo
+                    val faltaGenerarMs = audioMs * falta / hecho / rapidez
+                    return faltaGenerarMs < audioMs * .85
+                }
                 var escritos = 0L
                 val grabado = if (Prueba.activa) java.util.Collections.synchronizedList(mutableListOf<FloatArray>()) else null
                 val reproductor = Thread {
                     try {
-                        while (!parar && !listo.get() && generadas.get() < sr * 1.5) Thread.sleep(20)
+                        while (!parar && !listo.get() && !alcanza()) Thread.sleep(20)
+                        Prueba.log("voz: empieza a sonar a los ${System.currentTimeMillis() - inicio} ms (${generadas.get() * 1000 / sr} ms listos)")
                         p.play()
                         while (!parar) {
                             val c = cola.poll(200, java.util.concurrent.TimeUnit.MILLISECONDS) ?: if (listo.get() && cola.isEmpty()) break else continue
@@ -227,11 +276,12 @@ object VozPropia {
                 reproductor.start()
                 try {
                     // Frase por frase con generate() (sin la llamada de vuelta del motor, que cerraba la app en algunos teléfonos)
-                    for (f in frases(limpio)) {
+                    for (f in lista) {
                         if (parar) break
                         Reportes.marca("Voz de la app: hablando con ${v.nombre} («${f.take(40)}»)")
-                        val muestras = t.generate(f, 0, velocidad.coerceIn(.5f, 2f)).samples
-                        if (muestras.isNotEmpty()) { cola.put(muestras); generadas.addAndGet(muestras.size.toLong()) }
+                        val muestras = generarFrase(t, v, f, velocidad)
+                        if (muestras.isNotEmpty()) { generadas.addAndGet(muestras.size.toLong()); cola.put(muestras) }
+                        letrasHechas.addAndGet(f.length.toLong())
                     }
                 } finally { listo.set(true) }
                 reproductor.join()
@@ -240,6 +290,7 @@ object VozPropia {
                     val fin = System.currentTimeMillis() + escritos * 1000L / sr + 1500
                     while (!parar && p.playbackHeadPosition < escritos && System.currentTimeMillis() < fin) Thread.sleep(40)
                 }
+                Prueba.log("voz ${v.id}: cortes=${try { p.underrunCount } catch (e: Throwable) { -1 }}")
                 try { p.stop() } catch (e: Exception) {}
                 p.release(); pista = null
                 !parar
@@ -267,6 +318,40 @@ fun limpiarParaVoz(t: String): String = t
     .replace(Regex("\\.([,.])+"), ".")
     .replace(Regex("\\s{2,}"), " ")
     .trim()
+
+/**
+ * Escribe los números con letras («28 grados» → «veintiocho grados», «4:20» → «cuatro y veinte»).
+ * Las voces Estudio no leen bien las cifras; las demás ya lo hacen solas.
+ */
+fun numerosEnLetras(t: String): String {
+    val uno = listOf("cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince",
+        "dieciséis", "diecisiete", "dieciocho", "diecinueve", "veinte", "veintiuno", "veintidós", "veintitrés", "veinticuatro", "veinticinco", "veintiséis", "veintisiete", "veintiocho", "veintinueve")
+    val dec = listOf("", "", "", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa")
+    val cen = listOf("", "ciento", "doscientos", "trescientos", "cuatrocientos", "quinientos", "seiscientos", "setecientos", "ochocientos", "novecientos")
+    fun menorMil(n: Int): String = when {
+        n < 30 -> uno[n]
+        n < 100 -> dec[n / 10] + if (n % 10 != 0) " y " + uno[n % 10] else ""
+        n == 100 -> "cien"
+        else -> cen[n / 100] + if (n % 100 != 0) " " + menorMil(n % 100) else ""
+    }
+    fun letras(n: Long): String = when {
+        n < 1000 -> menorMil(n.toInt())
+        n < 1_000_000 -> (if (n / 1000 == 1L) "mil" else menorMil((n / 1000).toInt()).replace(Regex("uno$"), "ún") + " mil") + if (n % 1000 != 0L) " " + menorMil((n % 1000).toInt()) else ""
+        n < 1_000_000_000 -> (if (n / 1_000_000 == 1L) "un millón" else letras(n / 1_000_000).replace(Regex("uno$"), "ún") + " millones") + if (n % 1_000_000 != 0L) " " + letras(n % 1_000_000) else ""
+        else -> n.toString()
+    }
+    return t
+        .replace(Regex("\\b(\\d{1,2}):(\\d{2})\\b")) { m ->
+            val h = m.groupValues[1].toInt(); val mi = m.groupValues[2].toInt()
+            val hora = if (h == 1 || h == 13) "una" else letras((if (h > 12) h - 12 else h).toLong())
+            hora + when (mi) { 0 -> " en punto"; 15 -> " y cuarto"; 30 -> " y media"; else -> " y " + letras(mi.toLong()) }
+        }
+        .replace(Regex("(\\d+)\\s?%")) { it.groupValues[1] + " por ciento" }
+        .replace(Regex("(\\d+)\\s?(?:°\\s?C?|grados)")) { letras(it.groupValues[1].toLong()).replace(Regex("(?<=^|\\s|veinti)uno$"), "un").replace("veintiun", "veintiún") + " grados" }
+        .replace(Regex("(?<=\\d)[.,](?=\\d{3}\\b)"), "")   // 1.500 / 1,500 → 1500
+        .replace(Regex("(\\d+)[.,](\\d+)")) { letras(it.groupValues[1].toLong()) + " coma " + letras(it.groupValues[2].toLong()) }
+        .replace(Regex("\\d{1,9}")) { letras(it.value.toLong()) }
+}
 
 /** Efectos para las voces de la app (filtros sencillos, en tiempo real). */
 private class Efecto(private val tipo: String, private val sr: Int) {

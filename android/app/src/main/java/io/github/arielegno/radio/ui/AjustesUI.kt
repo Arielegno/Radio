@@ -367,7 +367,7 @@ fun AjustesPantalla(tema: String, cambiarTema: (String) -> Unit, verRecorrido: (
                     }
                 }
                 Grupo("Voces de la app (sin internet)") {
-                    Ayuda("Voces naturales que funcionan dentro de la app, sin SherpaTTS ni internet. Se descargan una sola vez (usa Wi-Fi).")
+                    Ayuda("Voces naturales que funcionan dentro de la app, sin SherpaTTS ni internet. Se descargan una sola vez (usa Wi-Fi). Si una voz se traba o tarda en empezar, prueba Claudia: suena muy bien y es de las más rápidas.")
                     if (!VozPropia.disponible) Ayuda("Este teléfono no admite las voces de la app; usa el motor del teléfono.")
                     else VozPropia.VOCES.forEach { v ->
                         val lista = remember(VozPropia.version, VozPropia.descargando) { VozPropia.instalada(v) }
@@ -402,7 +402,7 @@ fun AjustesPantalla(tema: String, cambiarTema: (String) -> Unit, verRecorrido: (
                                 Ayuda("La voz de ${p.str("host", "Luna")} es la que elegiste arriba como motor de voz; el compañero usa esta otra. Con IA, escriben un diálogo corto entre los dos.")
                             }
                         }
-                    } else Ayuda("Descarga las dos voces para activar «Dos locutores».")
+                    } else Ayuda("Descarga dos voces para activar «Dos locutores» (las voces Estudio cuentan: una descarga trae cuatro).")
                 }
                 Grupo("Otras voces gratis (apps aparte)") {
                     Ayuda("Instala «SherpaTTS» (voces Piper y Kokoro, código abierto) o «RHVoice», descarga una voz en español y elígela arriba como motor de voz.")

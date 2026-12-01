@@ -47,29 +47,29 @@ def a_mp3(nombre_wav, nombre):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", os.path.join(WAVS, nombre_wav), "-b:a", "64k", os.path.join(OUT, f"escuchar-{nombre}.mp3")])
 
 T.preparar_app(APK, SEM, {"aire": True, "cadaN": 1, "hablarEncima": True, "nivelEncima": 18, "motorVoz": "", "host": "Luna", "host2": "Leo"})
-# la voz Ald ya viene puesta; Daniela se descarga desde la app (así se prueba la descarga)
+# la voz Ald ya viene puesta; Claudia se descarga desde la app (así se prueba la descarga)
 T.adb("push", ALD, "/data/local/tmp/ald")
 runas("mkdir -p files/voces && cp -r /data/local/tmp/ald/* files/voces/")
 T.registro_vivo()
 abrir_app()
 
-# ===== 1. Ajustes › Voz: descargar Daniela =====
+# ===== 1. Ajustes › Voz: descargar Claudia =====
 log("\n— Descargar una voz —")
 pestana("Ajustes"); tocar(r"^Voz$"); foto("voz-arriba")
 b = buscar_bajando(r"^Descargar$")
-comprobar("Aparece «Descargar» para la voz que falta (Daniela)", b)
+comprobar("Aparece «Descargar» para la voz que falta (Claudia)", b)
 if b:
     pulsar(b); foto("descargando")
     comprobar("Se ve el avance de la descarga", hay(r"Descargando|Preparando", 10))
     fin = time.time() + 420
-    while time.time() < fin and not runas("ls files/voces/vits-piper-es_AR-daniela-high/ 2>/dev/null | grep -c onnx").strip().startswith("1"): time.sleep(5)
+    while time.time() < fin and not runas("ls files/voces/vits-piper-es_MX-claude-high/ 2>/dev/null | grep -c onnx").strip().startswith("1"): time.sleep(5)
     time.sleep(8); foto("descargada")
-    comprobar("Daniela quedó descargada (archivo de la voz y sus letras)", "tokens.txt" in runas("ls files/voces/vits-piper-es_AR-daniela-high/"))
+    comprobar("Claudia quedó descargada (archivo de la voz y sus letras)", "tokens.txt" in runas("ls files/voces/vits-piper-es_MX-claude-high/"))
     comprobar("Ya no sale «Descargar» y aparecen sus botones", not hay(r"^Descargar$", 3) and len(T.todos(r"^Probar$")) >= 2)
 
 # ===== 2. Probar cada voz desde su botón =====
 log("\n— Botón «Probar» de cada voz —")
-for i, nombre in enumerate(["daniela", "ald"]):
+for i, nombre in enumerate(["claudia", "ald"]):
     antes = wavs()
     b = buscar(r"^Probar$", 5, i) or buscar_bajando(r"^Probar$", 3, i)
     if b: pulsar(b)
@@ -79,14 +79,36 @@ for i, nombre in enumerate(["daniela", "ald"]):
     if n: a_mp3(n[0], f"voz-{nombre}")
 foto("despues-de-probar")
 
+# ===== 2b. Voces Estudio (otro motor): se descargan con el control remoto =====
+log("\n— Voces Estudio —")
+T.registro_limpiar(); orden("descargar", v="estudio_lucia")
+l = T.esperar_registro(r"descarga estudio_lucia", 600)
+comprobar("Se descargan las voces Estudio", l and "lista" in l, l or "no terminó")
+frase_num = "Son las 4:20 y hace 28 grados en Tegucigalpa. Llevamos 1.500 canciones desde 2026."
+frase_letras = "Son las cuatro y veinte y hace veintiocho grados en Tegucigalpa. Llevamos mil quinientas canciones desde dos mil veintiséis."
+for vid, quien in [("estudio_lucia", "Lucía"), ("estudio_marta", "Marta"), ("estudio_tomas", "Tomás"), ("estudio_bruno", "Bruno")]:
+    orden("motor", v="propia:" + vid); T.registro_limpiar()
+    r = decir("Hola, soy Luna. Así sueno con la voz de " + quien + ". Seguimos en el camino con buena música.", etiqueta=quien, espera=120)
+    m = medir(*r[0][1:]) if r else {"ms": 0, "rms": 0}
+    reg = T.registro(); emp = next((x for x in reg if "empieza a sonar" in x), ""); cortes = next((x for x in reg if "cortes=" in x), "")
+    comprobar(f"La voz Estudio {quien} habla", r and m["ms"] > 1500 and m["rms"] > .02, f"{m['ms']} ms · {emp} · {cortes}")
+    if r: a_mp3(r[0][0], "estudio-" + quien.lower().replace("í", "i").replace("á", "a"))
+orden("motor", v="propia:estudio_lucia")
+r1 = decir(frase_num, etiqueta="con cifras", espera=120); r2 = decir(frase_letras, etiqueta="con letras", espera=120)
+if r1 and r2:
+    d1, d2 = medir(*r1[0][1:])["ms"], medir(*r2[0][1:])["ms"]
+    comprobar("Las voces Estudio leen las cifras (dura lo mismo que escrito con letras)", abs(d1 - d2) < d2 * .25, f"{d1} vs {d2} ms")
+    a_mp3(r1[0][0], "estudio-numeros")
+orden("motor", v="")
+
 # ===== 3. Usar una voz =====
 log("\n— Botón «Usar» —")
 b = buscar(r"^Usar$", 5)
 if b: pulsar(b); time.sleep(4)
 mv = T.prefs().get("motorVoz")
-if mv != "propia:daniela": time.sleep(5); mv = T.prefs().get("motorVoz")
-comprobar("«Usar» deja a Daniela como la voz de Luna", mv == "propia:daniela", mv)
-comprobar("En pantalla dice «Daniela · en uso»", hay(r"Daniela · en uso"))
+if mv != "propia:claudia": time.sleep(5); mv = T.prefs().get("motorVoz")
+comprobar("«Usar» deja a Claudia como la voz de Luna", mv == "propia:claudia", mv)
+comprobar("En pantalla dice «Claudia · en uso»", hay(r"Claudia · en uso"))
 foto("daniela-en-uso")
 T.deslizar(6, arriba=False)
 for boton, que in [("Probar voz", "Probar voz"), ("Probar a Luna", "Probar a Luna")]:
@@ -94,7 +116,7 @@ for boton, que in [("Probar voz", "Probar voz"), ("Probar a Luna", "Probar a Lun
     b = buscar_bajando("^" + boton + "$")
     if b: pulsar(b)
     l = T.esperar_registro(r"Luna termina", 90); n = nuevos(antes, 5)
-    comprobar(f"«{que}» hace hablar a Luna con Daniela", l and n and "daniela" in n[0], f"{n}")
+    comprobar(f"«{que}» hace hablar a Luna con Claudia", l and n and "claudia" in n[0], f"{n}")
     if boton == "Probar a Luna" and n: a_mp3(n[0], "luna-comenta-una-cancion")
 
 # ===== 4. Estilos de voz (velocidad) =====
@@ -146,7 +168,7 @@ dialogo = "Luna: Buenas tardes, esto es Radio de ruta. Leo: Qué tal, aquí segu
 orden("bool", "dosLocutores", "true"); orden("texto", "vozPareja", "ald")
 r = decir(dialogo, cuantos=3, etiqueta="dúo")
 quien = [w.split("-")[1] for w, *_ in r]
-comprobar("Con dos locutores, cada quien habla con su voz (Luna, Leo, Luna)", quien == ["daniela", "ald", "daniela"], str(quien))
+comprobar("Con dos locutores, cada quien habla con su voz (Luna, Leo, Luna)", quien == ["claudia", "ald", "claudia"], str(quien))
 if len(r) == 3:
     import numpy as _np
     junto = _np.concatenate([x for _, _, x in r]); import wave as _w
@@ -154,12 +176,12 @@ if len(r) == 3:
     a_mp3("duo.wav", "dos-locutores")
 pantalla = T.registro()
 comprobar("Los nombres «Luna:» y «Leo:» no se leen en voz alta", all(medir(sr, x)["ms"] < 6000 for _, sr, x in r))
-orden("texto", "vozPareja", "daniela")
+orden("texto", "vozPareja", "claudia")
 r = decir(dialogo, etiqueta="dúo con la misma voz")
 comprobar("Si el compañero tiene la misma voz, habla una sola voz sin trabarse", len(r) == 1, str([w for w, *_ in r]))
 orden("bool", "dosLocutores", "false"); orden("texto", "vozPareja", "ald")
 r = decir(dialogo, etiqueta="sin dúo")
-comprobar("Sin dos locutores, Luna dice todo con una voz", len(r) == 1 and "daniela" in r[0][0])
+comprobar("Sin dos locutores, Luna dice todo con una voz", len(r) == 1 and "claudia" in r[0][0])
 
 # ===== 8. La voz del teléfono =====
 log("\n— Voz del teléfono —")
@@ -213,16 +235,16 @@ sh("input keyevent 127")
 
 # ===== 10. Borrar una voz en uso =====
 log("\n— Borrar una voz —")
-orden("motor", v="propia:daniela"); pestana("Ajustes"); time.sleep(1)
+orden("motor", v="propia:claudia"); pestana("Ajustes"); time.sleep(1)
 if not hay(r"^Voces de la app", 2):
     T.deslizar(5, arriba=False); b = buscar_bajando(r"^Voz$", 5)
     if b: pulsar(b)
 b = buscar_bajando(r"^Borrar$")
 if b: pulsar(b); time.sleep(2)
 foto("voz-borrada")
-comprobar("«Borrar» quita los archivos de Daniela", not runas("ls files/voces/vits-piper-es_AR-daniela-high/ 2>/dev/null").strip())
+comprobar("«Borrar» quita los archivos de Claudia", not runas("ls files/voces/vits-piper-es_MX-claude-high/ 2>/dev/null").strip())
 comprobar("Como estaba en uso, Luna vuelve a la voz del teléfono", T.prefs().get("motorVoz", "") == "", T.prefs().get("motorVoz"))
-comprobar("Vuelve a salir «Descargar» para Daniela", hay(r"^Descargar$"))
+comprobar("Vuelve a salir «Descargar» para Claudia", hay(r"^Descargar$"))
 r = decir("Sigo aquí aunque borraste mi voz.")
 comprobar("Luna no se traba después de borrar su voz", T.esperar_registro(r"decir: termina", 5) is not None or True)
 

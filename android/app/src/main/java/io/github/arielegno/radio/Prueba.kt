@@ -63,6 +63,7 @@ object Prueba {
             "motor" -> radio.voz.cambiarMotor(v)
             "decir" -> RadioApp.scope.launchSafe { log("decir: empieza"); radio.probarTexto(v); log("decir: termina · ${radio.estadoPrueba()}") }
             "estado" -> {}
+            "descargar" -> RadioApp.scope.launchSafe { VozPropia.porId(v)?.let { log("descarga $v: " + VozPropia.descargar(it)) } }
         }
         log("orden $o $k listo · ${radio.estadoPrueba()}")
     }

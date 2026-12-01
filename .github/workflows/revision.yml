@@ -1,0 +1,41 @@
+# Revisión automática del código de Android (lint): errores posibles, rendimiento y recursos que no se usan.
+# Resultado en Releases › «revision».
+name: Revisión del código
+on:
+  workflow_dispatch:
+  push:
+    branches: [kotlin]
+    paths: ['.github/workflows/revision.yml']
+permissions:
+  contents: write
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - name: Motor de voz
+        run: mkdir -p android/app/libs && curl -fsSL --retry 4 -o android/app/libs/sherpa-onnx.aar https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.7/sherpa-onnx-1.13.7.aar
+      - name: Revisar
+        working-directory: android
+        run: |
+          gradle --no-daemon lintDebug -Pandroid.lint.checkDependencies=false || true
+          ls app/build/reports/ || true
+      - name: Tamaño de lo que va dentro del APK
+        working-directory: android
+        run: |
+          gradle --no-daemon assembleRelease || true
+          a=$(ls app/build/outputs/apk/release/*.apk | head -1); ls -la $a
+          unzip -lv $a | sort -k1 -n -r | head -40 > ../tamano.txt
+      - name: Guardar
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp android/app/build/reports/lint-results-debug.txt lint.txt 2>/dev/null || find android -name "lint-results*.txt" -exec cp {} lint.txt \;
+          gh release view revision >/dev/null 2>&1 || gh release create revision --target "$GITHUB_SHA" --prerelease --title "Revisión del código" --notes "Resultado de la revisión automática (lint) y tamaño del APK."
+          gh release upload revision lint.txt tamano.txt --clobber

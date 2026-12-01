@@ -341,7 +341,9 @@ class Radio(private val ctx: Context) {
                 // lo que dirá Luna y su voz ya preparada (si todavía no está, se espera un poco con la música bajita)
                 suspend fun hablarYa() {
                     val texto = withTimeoutOrNull(12_000) { g.await() }
-                    val listo = if (texto != null) try { withTimeoutOrNull(25_000) { pr?.await() } } catch (e: kotlinx.coroutines.CancellationException) { null } else null
+                    // la voz ya se está generando: se le da tiempo (empezar de nuevo sería todavía más lento y luego se trababa)
+                    val listo = if (texto != null) try { withTimeoutOrNull(60_000) { pr?.await() } } catch (e: kotlinx.coroutines.CancellationException) { null } else null
+                    if (listo == null) pr?.cancel()
                     if (pausaPedida) return
                     hablar(texto ?: Luna.sinIA(LunaContexto(actual, siguiente), ajustes()), listo)
                 }

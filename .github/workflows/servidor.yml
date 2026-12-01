@@ -1,0 +1,30 @@
+# ¿Responde el servidor de la Revista (Supabase)? Resultado en Releases › «servidor».
+name: Revisar servidor de la Revista
+on:
+  workflow_dispatch:
+  push:
+    branches: [kotlin]
+    paths: ['.github/workflows/servidor.yml']
+permissions:
+  contents: write
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Preguntar al servidor
+        run: |
+          U=https://qfgncdzpcssiirxijdgj.supabase.co; K=sb_publishable_VWLMFbw4lhkV6lW4-DQ2FA_x6E9lVLT
+          {
+            echo "Fecha: $(date -u)"
+            for r in "posts?select=id,created_at&order=created_at.desc&limit=3" "profiles?select=id&limit=1" "vault?select=id,starts_on,ends_on&limit=50" "editions?select=id&limit=1"; do
+              echo "== $r"; curl -s -m 30 -w "\n(código %{http_code}, %{time_total} s)\n" "$U/rest/v1/$r" -H "apikey: $K" | head -c 1500; echo
+            done
+            echo "== vault con fechas vacías"; curl -s -m 30 "$U/rest/v1/vault?select=id&or=(starts_on.is.null,ends_on.is.null)" -H "apikey: $K" | head -c 500
+          } > servidor.txt 2>&1; cat servidor.txt
+      - name: Guardar
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view servidor -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create servidor -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Servidor de la Revista" --notes "Revisión de que el servidor responde."
+          gh release upload servidor servidor.txt -R "$GITHUB_REPOSITORY" --clobber

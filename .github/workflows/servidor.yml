@@ -16,6 +16,9 @@ jobs:
           U=https://qfgncdzpcssiirxijdgj.supabase.co; K=sb_publishable_VWLMFbw4lhkV6lW4-DQ2FA_x6E9lVLT
           {
             echo "Fecha: $(date -u)"
+            echo "== DNS"; getent hosts qfgncdzpcssiirxijdgj.supabase.co || echo "el nombre no existe"; dig +short qfgncdzpcssiirxijdgj.supabase.co CNAME; dig qfgncdzpcssiirxijdgj.supabase.co | grep -E "status|ANSWER" | head -3
+            echo "== supabase.co responde"; curl -s -o /dev/null -m 20 -w "%{http_code}\n" https://supabase.co
+            curl -sv -m 20 "$U/rest/v1/" -H "apikey: $K" 2>&1 | tail -5
             for r in "posts?select=id,created_at&order=created_at.desc&limit=3" "profiles?select=id&limit=1" "vault?select=id,starts_on,ends_on&limit=50" "editions?select=id&limit=1"; do
               echo "== $r"; curl -s -m 30 -w "\n(código %{http_code}, %{time_total} s)\n" "$U/rest/v1/$r" -H "apikey: $K" | head -c 1500; echo
             done

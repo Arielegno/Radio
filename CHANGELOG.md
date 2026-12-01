@@ -2,6 +2,10 @@
 
 Lo más nuevo arriba. También se ve dentro de la app en Ajustes › Acerca de › Novedades.
 
+## 2.4.2
+- La radio arranca más rápido con bibliotecas grandes: ya no revisa una por una las carátulas de todas las canciones al empezar.
+- Ajustes y Biblioteca leen menos el almacenamiento (se recuerda lo que no existe), así la pantalla no se frena.
+
 ## 2.4.1
 - Las voces Estudio suenan al mismo volumen que las demás (salían más bajitas).
 - Con la letra grande del teléfono: las palabras largas se cortan con guion («intervencio-nes») en vez de partirse en cualquier letra, y las tarjetas de artistas ya no cortan «canciones».

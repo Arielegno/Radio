@@ -304,7 +304,8 @@ class Radio(private val ctx: Context) {
 
     private fun item(t: Track): MediaItem {
         val md = MediaMetadata.Builder().setTitle(t.name).setArtist(t.artist).setAlbumTitle(t.album.ifEmpty { null })
-        RadioApp.biblioteca.caratula(t)?.let { md.setArtworkUri(Uri.fromFile(it)) }
+        // sin tocar el disco (antes se revisaba cada carátula al iniciar: con miles de canciones trababa la pantalla)
+        RadioApp.biblioteca.caratulaUi(t)?.let { md.setArtworkUri(Uri.fromFile(it)) }
         return MediaItem.Builder().setMediaId(t.id.toString()).setUri(Uri.fromFile(RadioApp.biblioteca.archivo(t))).setMediaMetadata(md.build()).build()
     }
 

@@ -3,6 +3,10 @@ package io.github.arielegno.radio.core
 /** Historial de cambios (se muestra en Ajustes › Acerca de › Novedades). Lo más nuevo arriba. */
 object Novedades {
     val LISTA: List<Pair<String, List<String>>> = listOf(
+        "2.4.2" to listOf(
+            "La radio arranca más rápido con bibliotecas grandes: ya no revisa una por una las carátulas de todas las canciones al empezar.",
+            "Ajustes y Biblioteca leen menos el almacenamiento (se recuerda lo que no existe), así la pantalla no se frena.",
+        ),
         "2.4.1" to listOf(
             "Las voces Estudio suenan al mismo volumen que las demás (salían más bajitas).",
             "Con la letra grande del teléfono: las palabras largas se cortan con guion («intervencio-nes») en vez de partirse en cualquier letra, y las tarjetas de artistas ya no cortan «canciones».",

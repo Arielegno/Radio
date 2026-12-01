@@ -66,12 +66,19 @@ object Almacen {
         val limpio = k.replace(Regex("[^A-Za-z0-9_.-]"), "_")
         return java.io.File(dir, if (limpio.length <= 120) limpio else limpio.take(80) + "_" + k.hashCode().toUInt().toString(16))
     }
-    fun leer(k: String): String? { memoria.get(k)?.let { return it }; return try { archivo(k).takeIf { it.exists() }?.readText()?.also { memoria.put(k, it) } } catch (e: Exception) { null } }
-    fun escribir(k: String, v: String) { memoria.put(k, v); try { Datos.escribir(archivo(k), v) } catch (e: Exception) {} }
-    fun borrar(k: String) { memoria.remove(k); archivo(k).delete() }
+    // también se recuerda lo que NO existe: antes cada pantalla volvía a buscar en el disco algo que no estaba
+    private val ausentes = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+    fun leer(k: String): String? {
+        memoria.get(k)?.let { return it }
+        if (k in ausentes) return null
+        return try { archivo(k).takeIf { it.exists() }?.readText()?.also { memoria.put(k, it) } } catch (e: Exception) { null }
+            .also { if (it == null) ausentes += k }
+    }
+    fun escribir(k: String, v: String) { ausentes -= k; memoria.put(k, v); try { Datos.escribir(archivo(k), v) } catch (e: Exception) {} }
+    fun borrar(k: String) { memoria.remove(k); ausentes += k; archivo(k).delete() }
     /** Cuánto ocupan los datos guardados. */
     fun tamano(): Long = dir.listFiles()?.sumOf { it.length() } ?: 0L
-    fun vaciar() { memoria.evictAll(); dir.listFiles()?.forEach { it.delete() } }
+    fun vaciar() { memoria.evictAll(); ausentes.clear(); dir.listFiles()?.forEach { it.delete() } }
 }
 
 /** Ajustes guardados en el teléfono. */

@@ -56,7 +56,7 @@ object VozPropia {
     var version by mutableStateOf(0); private set
     @Volatile var hablando = false; private set
 
-    private val dirVoces get() = File(RadioApp.app.filesDir, "voces").apply { mkdirs() }
+    private val dirVoces by lazy { File(RadioApp.app.filesDir, "voces").apply { mkdirs() } }
     private fun dir(v: Voz) = File(dirVoces, v.archivo)
     private fun modelo(v: Voz): File? = dir(v).listFiles()?.firstOrNull { it.name.endsWith(".onnx") }
     private val ARCHIVOS_ESTUDIO = listOf("duration_predictor.int8.onnx", "text_encoder.int8.onnx", "vector_estimator.int8.onnx", "vocoder.int8.onnx", "tts.json", "unicode_indexer.bin", "voice.bin")

@@ -3,7 +3,7 @@
 Además anota los textos que Android marca como cortados («…»). Uso: pantallas.py APK SEMILLA SALIDA"""
 import os, re, sys, time
 import telefono as T
-from telefono import log, comprobar, sh, tocar, hay, foto, atras, abrir_app, pestana, deslizar
+from telefono import log, comprobar, sh, tocar, hay, foto, atras, abrir_app, pestana, deslizar, orden
 APK, SEM, OUT = sys.argv[1:4]; os.makedirs(OUT, exist_ok=True); T.OUT = OUT
 T.preparar_app(APK, SEM, {"aire": False, "playlists": '{"Viaje al mar":{"canciones":[1,2,3,4,5,6]},"Una playlist con un nombre larguísimo para ver cómo se corta":{"canciones":[7,8]}}'})
 T.registro_vivo()
@@ -43,6 +43,25 @@ for c in cats:
     b = T.buscar_bajando("^" + re.escape(c) + "$", 6)
     if not b: log("no encontré " + c); continue
     T.pulsar(b); time.sleep(1.5); recorrer("ajustes-" + re.sub(r"[^a-z]", "", c.lower())[:14], 4); atras()
+# ===== Otra vez, en modo oscuro y con letra grande del teléfono (como la usan muchas personas) =====
+def recorrido_corto(etq):
+    pestana("Radio"); recorrer(etq + "-radio", 1)
+    pestana("Biblioteca")
+    for v in ["Artistas", "Álbumes", "Playlists"]:
+        if tocar("^" + v + "$", 3): recorrer(etq + "-bib-" + v.lower(), 0)
+    b = [n for n in T.nodos() if n[0] and re.search(r"(Viaje|largu)", n[0])]
+    if b: T.pulsar(b[0][4]); time.sleep(2); recorrer(etq + "-playlist", 1); atras()
+    pestana("Resumen"); recorrer(etq + "-resumen", 1)
+    for c in ["Voz", "Luna, tu locutora", "Apariencia"]:
+        pestana("Ajustes"); time.sleep(1)
+        if not hay(r"^Tu música$|^Acerca de$|^Voz$", 2): atras()
+        deslizar(4, arriba=False)
+        b = T.buscar_bajando("^" + re.escape(c) + "$", 6)
+        if b: T.pulsar(b); time.sleep(1.5); recorrer(etq + "-ajustes-" + re.sub(r"[^a-z]", "", c.lower())[:10], 2); atras()
+orden("texto", "tema", "dark"); time.sleep(3); sh(f"am force-stop {T.PKG}"); abrir_app(); recorrido_corto("oscuro")
+orden("texto", "tema", "system"); time.sleep(3); sh("settings put system font_scale 1.3"); sh(f"am force-stop {T.PKG}"); abrir_app(); recorrido_corto("letra-grande")
+sh("settings put system font_scale 1.0")
+
 # textos cortados que reporta Android (terminan en «…»)
 c = T.cierres()
 comprobar("La app no se cerró al recorrer las pantallas", not c, "; ".join(c[:3]))

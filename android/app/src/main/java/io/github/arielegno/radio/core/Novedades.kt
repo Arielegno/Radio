@@ -3,6 +3,14 @@ package io.github.arielegno.radio.core
 /** Historial de cambios (se muestra en Ajustes › Acerca de › Novedades). Lo más nuevo arriba. */
 object Novedades {
     val LISTA: List<Pair<String, List<String>>> = listOf(
+        "2.4" to listOf(
+            "Voces nuevas para Luna, gratis y sin internet: Claudia (mujer, México, calidad alta y rápida: la recomendada), Sara (mujer, España) y cuatro voces «Estudio» (Lucía, Marta, Tomás y Bruno), las más naturales, que vienen juntas en una sola descarga.",
+            "Daniela se trababa porque es una voz muy pesada para muchos teléfonos. Ahora la voz espera a tener lo suficiente antes de empezar, así no se corta a la mitad; y si Luna ya estaba preparando su comentario, se le da tiempo en vez de empezar de nuevo.",
+            "Las voces Estudio leen bien la hora, la temperatura, los años y los porcentajes.",
+            "Si tocas pausa durante el saludo de Luna, o mientras habla usando Spotify, la música ya no sigue sola.",
+            "La app pesa unos 6 MB menos: se quitaron partes de la librería de voz que no se usaban.",
+            "Revista: una fecha vacía o rota en la Bóveda ya no deja en blanco la portada («Invalid time value»); los nombres muy largos en el perfil bajan de renglón; _cursiva_ funciona en los artículos.",
+        ),
         "2.3.4" to listOf(
             "Si pausas desde la notificación, la pantalla bloqueada, los audífonos o el carro mientras Luna habla, Luna se calla y la música ya no vuelve a sonar sola cuando ella termina.",
             "Lo mismo con el temporizador para dormir: si se cumple mientras Luna habla, la radio queda apagada.",

@@ -9,6 +9,18 @@ from telefono import log, comprobar, sh, runas, orden, tocar, hay, buscar, busca
 APK, SEM, OUT, ALD = sys.argv[1:5]; os.makedirs(OUT, exist_ok=True); T.OUT = OUT
 WAVS = os.path.join(OUT, "voces"); os.makedirs(WAVS, exist_ok=True)
 
+def boton_de(voz, boton):
+    """El botón («Probar», «Usar»…) que está debajo del nombre de esa voz."""
+    for _ in range(8):
+        ns = T.nodos()
+        v = [b for t, d, c, p, b in ns if re.match("^" + voz + r"( ·|$)", t)]
+        if v:
+            y = v[0][1]
+            debajo = sorted([b for t, d, c, p, b in ns if re.match("^" + boton + "$", t) and b[1] > y], key=lambda b: b[1])
+            if debajo: return debajo[0]
+        T.deslizar()
+    return None
+
 def wavs():
     return sorted(l for l in runas("ls files/prueba-voz 2>/dev/null").split() if l.endswith(".wav"))
 def traer(nombre):
@@ -40,8 +52,9 @@ def decir(texto, espera=90, cuantos=1, etiqueta=""):
     T.esperar_registro(r"decir: termina", espera)
     n = nuevos(antes, 5, cuantos)
     res = [(w, *traer(w)) for w in n]
+    reg = T.registro(); extra = " · ".join(x for x in reg if "cortes=" in x or "empieza a sonar" in x)
     for w, sr, x in res:
-        m = medir(sr, x); log(f"   {etiqueta} {w}: {m['ms']} ms · volumen {m['rms']:.3f} · graves {m['graves']:.0%} · agudos {m['agudos']:.1%}")
+        m = medir(sr, x); log(f"   {etiqueta} {w}: {m['ms']} ms · volumen {m['rms']:.3f} · graves {m['graves']:.0%} · agudos {m['agudos']:.1%} · {extra}")
     return res
 def a_mp3(nombre_wav, nombre):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", os.path.join(WAVS, nombre_wav), "-b:a", "64k", os.path.join(OUT, f"escuchar-{nombre}.mp3")])
@@ -62,16 +75,18 @@ if b:
     pulsar(b); foto("descargando")
     comprobar("Se ve el avance de la descarga", hay(r"Descargando|Preparando", 10))
     fin = time.time() + 420
-    while time.time() < fin and not runas("ls files/voces/vits-piper-es_MX-claude-high/ 2>/dev/null | grep -c onnx").strip().startswith("1"): time.sleep(5)
+    while time.time() < fin and "tokens.txt" not in runas("ls files/voces/vits-piper-es_MX-claude-high/ 2>/dev/null"): time.sleep(5)
     time.sleep(8); foto("descargada")
     comprobar("Claudia quedó descargada (archivo de la voz y sus letras)", "tokens.txt" in runas("ls files/voces/vits-piper-es_MX-claude-high/"))
-    comprobar("Ya no sale «Descargar» y aparecen sus botones", not hay(r"^Descargar$", 3) and len(T.todos(r"^Probar$")) >= 2)
+    T.deslizar(6, arriba=False)
+    comprobar("Claudia ya tiene sus botones «Usar» y «Probar»", boton_de("Claudia", "Probar") is not None)
 
 # ===== 2. Probar cada voz desde su botón =====
 log("\n— Botón «Probar» de cada voz —")
 for i, nombre in enumerate(["claudia", "ald"]):
     antes = wavs()
-    b = buscar(r"^Probar$", 5, i) or buscar_bajando(r"^Probar$", 3, i)
+    T.deslizar(6, arriba=False)
+    b = boton_de({"claudia": "Claudia", "ald": "Ald"}[nombre], "Probar")
     if b: pulsar(b)
     n = nuevos(antes, 60)
     sr, x = traer(n[0]) if n else (0, np.zeros(1)); m = medir(sr, x)
@@ -103,7 +118,8 @@ orden("motor", v="")
 
 # ===== 3. Usar una voz =====
 log("\n— Botón «Usar» —")
-b = buscar(r"^Usar$", 5)
+T.deslizar(6, arriba=False)
+b = boton_de("Claudia", "Usar")
 if b: pulsar(b); time.sleep(4)
 mv = T.prefs().get("motorVoz")
 if mv != "propia:claudia": time.sleep(5); mv = T.prefs().get("motorVoz")

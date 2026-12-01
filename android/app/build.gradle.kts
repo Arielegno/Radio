@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.arielegno.radio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 35
-        versionName = "2.3.4"
+        versionCode = 36
+        versionName = "2.4"
         // Voces propias (sherpa-onnx): solo para los procesadores de teléfonos (así el APK pesa menos)
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -74,6 +74,8 @@ android {
         resources.excludes += "org/apache/commons/codec/language/**"
         // Las librerías del motor de voz van comprimidas: el APK baja de ~60 MB a ~30 MB
         jniLibs.useLegacyPackaging = true
+        // De la librería de voz solo se usa la parte para Kotlin (jni) y el motor (onnxruntime); las versiones para C y C++ sobran (~6 MB)
+        jniLibs.excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so")
     }
 }
 

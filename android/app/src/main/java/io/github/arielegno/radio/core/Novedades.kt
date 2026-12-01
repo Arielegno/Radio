@@ -3,6 +3,11 @@ package io.github.arielegno.radio.core
 /** Historial de cambios (se muestra en Ajustes › Acerca de › Novedades). Lo más nuevo arriba. */
 object Novedades {
     val LISTA: List<Pair<String, List<String>>> = listOf(
+        "2.4.1" to listOf(
+            "Las voces Estudio suenan al mismo volumen que las demás (salían más bajitas).",
+            "Con la letra grande del teléfono: las palabras largas se cortan con guion («intervencio-nes») en vez de partirse en cualquier letra, y las tarjetas de artistas ya no cortan «canciones».",
+            "Ajustes: los botones con texto largo («Agregar música o restaurar copia») se ven completos.",
+        ),
         "2.4" to listOf(
             "Voces nuevas para Luna, gratis y sin internet: Claudia (mujer, México, calidad alta y rápida: la recomendada), Sara (mujer, España) y cuatro voces «Estudio» (Lucía, Marta, Tomás y Bruno), las más naturales, que vienen juntas en una sola descarga.",
             "Daniela se trababa porque es una voz muy pesada para muchos teléfonos. Ahora la voz espera a tener lo suficiente antes de empezar, así no se corta a la mitad; y si Luna ya estaba preparando su comentario, se le da tiempo en vez de empezar de nuevo.",

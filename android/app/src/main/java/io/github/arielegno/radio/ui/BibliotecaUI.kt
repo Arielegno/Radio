@@ -669,8 +669,9 @@ fun TarjetaArtista(g: Coleccion.Grupo, modifier: Modifier, abrir: () -> Unit) {
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xE6000000))))
         Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
-            Text(g.clave, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, lineHeight = 19.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            Text("$n ${if (n == 1) "canción" else "canciones"}", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
+            // con letra grande del teléfono: el nombre en 2 renglones y el número siempre entero en uno
+            Text(g.clave, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            TextoQueCabe("$n ${if (n == 1) "canción" else "canciones"}", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), minimo = 0.75f)
         }
     }
 }

@@ -2,6 +2,11 @@
 
 Lo más nuevo arriba. También se ve dentro de la app en Ajustes › Acerca de › Novedades.
 
+## 2.4.1
+- Las voces Estudio suenan al mismo volumen que las demás (salían más bajitas).
+- Con la letra grande del teléfono: las palabras largas se cortan con guion («intervencio-nes») en vez de partirse en cualquier letra, y las tarjetas de artistas ya no cortan «canciones».
+- Ajustes: los botones con texto largo («Agregar música o restaurar copia») se ven completos.
+
 ## 2.4
 - Voces nuevas para Luna, gratis y sin internet: Claudia (mujer, México, calidad alta y rápida: la recomendada), Sara (mujer, España) y cuatro voces «Estudio» (Lucía, Marta, Tomás y Bruno), las más naturales, que vienen juntas en una sola descarga.
 - Daniela se trababa porque es una voz muy pesada para muchos teléfonos. Ahora la voz espera a tener lo suficiente antes de empezar, así no se corta a la mitad; y si Luna ya estaba preparando su comentario, se le da tiempo en vez de empezar de nuevo.

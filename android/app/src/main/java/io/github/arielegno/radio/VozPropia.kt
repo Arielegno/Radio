@@ -153,7 +153,11 @@ object VozPropia {
         val vel = velocidad.coerceIn(.5f, 2f)
         if (!v.supertonic) return t.generate(f, v.sid, vel).samples
         val g = GenerationConfig().apply { sid = v.sid; speed = vel; numSteps = 5; silenceScale = 0.2f; extra = mapOf("lang" to "es") }
-        return t.generateWithConfig(numerosEnLetras(f), g).samples
+        val x = t.generateWithConfig(numerosEnLetras(f), g).samples
+        // las voces Estudio salen más bajitas que las demás (en la prueba, casi la mitad): se suben hasta un pico parejo
+        val pico = x.maxOfOrNull { kotlin.math.abs(it) } ?: 0f
+        if (pico > 0.01f) { val k = (0.85f / pico).coerceAtMost(2.2f); if (k > 1.05f) for (i in x.indices) x[i] *= k }
+        return x
     }
 
     private fun frases(limpio: String): List<String> = limpio.split(Regex("(?<=[.!?;])\\s+")).map { it.trim() }.filter { it.isNotEmpty() }

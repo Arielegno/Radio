@@ -67,7 +67,16 @@ fun TemaRadio(tema: String, contenido: @Composable () -> Unit) {
         headlineMedium = TextStyle(fontFamily = Titulos, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, lineHeight = 29.sp),
         headlineSmall = TextStyle(fontFamily = Titulos, fontWeight = FontWeight.Bold, fontSize = 21.sp, lineHeight = 25.sp),
         titleMedium = t.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-    )
+    ).let { y ->
+        // Si una palabra larga no cabe (con letra grande del teléfono), se corta con guion como en un libro
+        // («intervencio-nes») en vez de partirse en cualquier letra.
+        fun TextStyle.g() = copy(hyphens = androidx.compose.ui.text.style.Hyphens.Auto, lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph)
+        y.copy(displayLarge = y.displayLarge.g(), displayMedium = y.displayMedium.g(), displaySmall = y.displaySmall.g(),
+            headlineLarge = y.headlineLarge.g(), headlineMedium = y.headlineMedium.g(), headlineSmall = y.headlineSmall.g(),
+            titleLarge = y.titleLarge.g(), titleMedium = y.titleMedium.g(), titleSmall = y.titleSmall.g(),
+            bodyLarge = y.bodyLarge.g(), bodyMedium = y.bodyMedium.g(), bodySmall = y.bodySmall.g(),
+            labelLarge = y.labelLarge.g(), labelMedium = y.labelMedium.g(), labelSmall = y.labelSmall.g())
+    }
     val extra = if (oscuro) Extra(Color(0xFFA3ABB5), Color(0xFF22262D), Color(0x1FFFFFFF), true) else Extra(Color(0xFF5B616C), Color(0xFFFFFFFF), Color(0x1F000000), false)
     val d = LocalDensity.current
     MaterialTheme(colorScheme = colores, typography = tipo) {

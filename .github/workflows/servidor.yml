@@ -1,0 +1,34 @@
+# ¿Responde el servidor de la Revista (Supabase)? Resultado en Releases › «servidor».
+# También lo mantiene despierto: el plan gratis de Supabase pausa la base si pasa una semana sin uso.
+name: Revisar servidor de la Revista
+on:
+  workflow_dispatch:
+  # Cada 3 días: una consulta pequeña para que Supabase (plan gratis) no pause la base por «inactividad»
+  schedule:
+    - cron: '17 15 */3 * *'
+permissions:
+  contents: write
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Preguntar al servidor
+        run: |
+          U=https://qfgncdzpcssiirxijdgj.supabase.co; K=sb_publishable_VWLMFbw4lhkV6lW4-DQ2FA_x6E9lVLT
+          {
+            echo "Fecha: $(date -u)"
+            echo "== DNS"; getent hosts qfgncdzpcssiirxijdgj.supabase.co || echo "el nombre no existe"; dig +short qfgncdzpcssiirxijdgj.supabase.co CNAME; dig qfgncdzpcssiirxijdgj.supabase.co | grep -E "status|ANSWER" | head -3
+            echo "== supabase.co responde"; curl -s -o /dev/null -m 20 -w "%{http_code}\n" https://supabase.co
+            curl -sv -m 20 "$U/rest/v1/" -H "apikey: $K" 2>&1 | tail -5
+            for r in "posts?select=id,created_at&order=created_at.desc&limit=3" "profiles?select=id&limit=1" "vault?select=id,starts_on,ends_on&limit=50" "editions?select=id&limit=1"; do
+              echo "== $r"; curl -s -m 30 -w "\n(código %{http_code}, %{time_total} s)\n" "$U/rest/v1/$r" -H "apikey: $K" | head -c 1500; echo
+            done
+            echo "== vault con fechas vacías"; curl -s -m 30 "$U/rest/v1/vault?select=id&or=(starts_on.is.null,ends_on.is.null)" -H "apikey: $K" | head -c 500
+          } > servidor.txt 2>&1; cat servidor.txt
+      - name: Guardar
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view servidor -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create servidor -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Servidor de la Revista" --notes "Revisión de que el servidor responde."
+          gh release upload servidor servidor.txt -R "$GITHUB_REPOSITORY" --clobber

@@ -20,6 +20,10 @@ jobs:
         with: { gradle-version: '8.11.1' }
       - name: Motor de voz
         run: mkdir -p android/app/libs && curl -fsSL --retry 4 -o android/app/libs/sherpa-onnx.aar https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.7/sherpa-onnx-1.13.7.aar
+      - name: Qué librerías necesita el motor de voz
+        run: |
+          mkdir aar && cd aar && unzip -q ../android/app/libs/sherpa-onnx.aar
+          for f in jni/arm64-v8a/*.so; do echo "== $f"; readelf -d $f | grep NEEDED; done > ../necesita.txt; cat ../necesita.txt
       - name: Revisar
         working-directory: android
         run: |
@@ -38,4 +42,4 @@ jobs:
         run: |
           cp android/app/build/reports/lint-results-debug.txt lint.txt 2>/dev/null || find android -name "lint-results*.txt" -exec cp {} lint.txt \;
           gh release view revision >/dev/null 2>&1 || gh release create revision --target "$GITHUB_SHA" --prerelease --title "Revisión del código" --notes "Resultado de la revisión automática (lint) y tamaño del APK."
-          gh release upload revision lint.txt tamano.txt --clobber
+          gh release upload revision lint.txt tamano.txt necesita.txt --clobber

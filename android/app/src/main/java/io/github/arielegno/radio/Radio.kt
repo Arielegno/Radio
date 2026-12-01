@@ -145,12 +145,18 @@ class Radio(private val ctx: Context) {
         if (aire) RadioApp.scope.launchSafe {
             val t = lista[0]
             val hola = "Hola, soy ${p.str("host", "Luna")}. ${io.github.arielegno.radio.core.saludo(LocalDateTime.now().hour, p.str("me", ""))}. Empezamos con ${t.name}, de ${t.artist}."
-            if (hablaEncima) conMusicaBajita { hablar(hola) } else { hablar(hola); player.play() }
+            // si tocaste pausa durante el saludo, la música no arranca sola
+            if (hablaEncima) conMusicaBajita { hablar(hola) } else { hablar(hola); if (!pausaPedida && activa) player.play() }
         } else player.play()
     }
 
     fun alternarPausa() {
-        if (fuenteSpotify) { if (!activa) iniciarSpotify() else if (lunaHablando) voz.callar() else sp(if (sonando) "/me/player/pause" else "/me/player/play", "PUT") { sonando = !sonando }; return }
+        if (fuenteSpotify) {
+            if (!activa) iniciarSpotify()
+            else if (lunaHablando || enPausaLuna) { pausaPedida = true; voz.callar() }   // y al terminar Luna, Spotify no sigue solo
+            else sp(if (sonando) "/me/player/pause" else "/me/player/play", "PUT") { sonando = !sonando; if (sonando) pausaPedida = false }
+            return
+        }
         if (!activa || player.mediaItemCount == 0) { iniciar(); return }
         // Pausa de verdad: calla a Luna y también detiene la música (antes solo callaba a Luna y la canción seguía)
         if (lunaHablando || enPausaLuna) { pausaPedida = true; voz.callar(); if (player.isPlaying) player.pause(); return }
@@ -270,9 +276,11 @@ class Radio(private val ctx: Context) {
                 delay((falta - 800).coerceAtLeast(0))
                 Spotify.api("PUT", "/me/player/pause"); sonando = false
                 val texto = withTimeoutOrNull(10_000) { g.await() } ?: Luna.sinIA(LunaContexto(actual, siguiente), ajustes())
-                if (aire && activa) hablar(texto)
+                if (aire && activa && !pausaPedida) hablar(texto)
                 spSaltoPropio = true
-                Spotify.api("POST", "/me/player/next"); sonando = true
+                Spotify.api("POST", "/me/player/next")
+                // si pausaste mientras Luna hablaba, la siguiente queda lista pero en pausa
+                if (pausaPedida) { Spotify.api("PUT", "/me/player/pause"); sonando = false } else sonando = true
             } finally { enPausaLuna = false; guion = null }
         }
     }

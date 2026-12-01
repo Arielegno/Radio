@@ -5,7 +5,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.Build
 import android.util.Base64
 import android.util.Log
 import java.io.File
@@ -48,7 +47,7 @@ object Prueba {
             override fun onReceive(c: Context, i: Intent) { try { orden(i) } catch (e: Throwable) { Log.w("RadioPrueba", "orden falló", e) } }
         }
         val f = IntentFilter("io.github.arielegno.radio.PRUEBA")
-        if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(r, f, Context.RECEIVER_EXPORTED) else app.registerReceiver(r, f)
+        androidx.core.content.ContextCompat.registerReceiver(app, r, f, androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
     }
 
     private fun orden(i: Intent) {

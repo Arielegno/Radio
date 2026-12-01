@@ -16,7 +16,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -49,10 +48,12 @@ fun RevistaNativa(destino: String, alSalir: () -> Unit) {
     PlataformaAndroid.ctx = ctx.applicationContext
     val varias = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { PlataformaAndroid.pendiente?.complete(it); PlataformaAndroid.pendiente = null }
     val una = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { PlataformaAndroid.pendiente?.complete(listOfNotNull(it)); PlataformaAndroid.pendiente = null }
-    SideEffect {
+    // se suelta al salir de la pantalla: así la Revista no retiene la ventana anterior en memoria
+    androidx.compose.runtime.DisposableEffect(varias, una) {
         PlataformaAndroid.lanzar = { muchas ->
             try { if (muchas) varias.launch("image/*") else una.launch("image/*") } catch (e: Exception) { PlataformaAndroid.pendiente?.complete(emptyList()); PlataformaAndroid.pendiente = null }
         }
+        onDispose { PlataformaAndroid.lanzar = null }
     }
     BackHandler { alSalir() }
     BackHandler(enabled = Nav.dialogo != null || Nav.pila.isNotEmpty() || Visor.url != null || EditorFotos.actual != null) {

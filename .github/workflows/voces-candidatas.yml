@@ -1,0 +1,43 @@
+# Compara voces gratuitas en español (rapidez, tono y muestras para escuchar). Resultado en Releases › «voces-candidatas».
+name: Voces candidatas
+on:
+  workflow_dispatch:
+  push:
+    branches: [kotlin]
+    paths: ['android/pruebas/voces_candidatas.py', '.github/workflows/voces-candidatas.yml']
+permissions:
+  contents: write
+jobs:
+  comparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Herramientas
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install --quiet numpy sherpa-onnx==1.13.7
+      - name: Bajar voces
+        run: |
+          mkdir -p m && cd m
+          for v in vits-piper-es_AR-daniela-high vits-piper-es_MX-ald-medium vits-piper-es_MX-claude-high vits-piper-es_ES-miro-high vits-piper-es_ES-sharvard-medium vits-piper-es_ES-davefx-medium sherpa-onnx-supertonic-3-tts-int8-2026-05-11; do
+            curl -fsSL --retry 4 -o $v.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$v.tar.bz2 && ls -la $v.tar.bz2 && tar -xjf $v.tar.bz2 && rm $v.tar.bz2 || echo "NO SE PUDO $v"
+          done
+          ls
+      - name: Ver la parte de voz de la biblioteca de Android (1.13.7)
+        run: |
+          curl -fsSL --retry 4 -o s.aar https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.7/sherpa-onnx-1.13.7.aar
+          mkdir aar && cd aar && unzip -q ../s.aar && mkdir c && cd c && unzip -q ../classes.jar
+          ls com/k2fsa/sherpa/onnx/ | grep -i -E "tts|generation|supertonic" > ../../clases.txt
+          for c in $(ls com/k2fsa/sherpa/onnx/ | grep -i -E "OfflineTts|Generation|Supertonic" | sed 's/.class//'); do javap -cp . com.k2fsa.sherpa.onnx.$c >> ../../clases.txt; done
+      - name: Comparar
+        run: python3 android/pruebas/voces_candidatas.py m salida; cp clases.txt salida/
+      - name: Guardar
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd salida || exit 0
+          zip -q ../muestras.zip *.mp3
+          gh release view voces-candidatas >/dev/null 2>&1 || gh release create voces-candidatas --target "$GITHUB_SHA" --prerelease --title "Voces candidatas" --notes "Comparación de voces gratuitas en español."
+          gh release upload voces-candidatas ../muestras.zip leeme.txt clases.txt --clobber

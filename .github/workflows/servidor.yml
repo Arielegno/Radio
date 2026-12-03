@@ -23,6 +23,9 @@ jobs:
             for r in "posts?select=id,created_at&order=created_at.desc&limit=3" "profiles?select=id&limit=1" "vault?select=id,starts_on,ends_on&limit=50" "editions?select=id&limit=1"; do
               echo "== $r"; curl -s -m 30 -w "\n(código %{http_code}, %{time_total} s)\n" "$U/rest/v1/$r" -H "apikey: $K" | head -c 1500; echo
             done
+            echo "== cuántos hay (lo que ve cualquier visitante)"
+            for t in posts profiles editions vault comments; do printf "%s: " $t; curl -s -m 30 -o /dev/null -D - "$U/rest/v1/$t?select=id&limit=1" -H "apikey: $K" -H "Prefer: count=exact" | grep -i content-range | tr -d '\r'; done
+            echo "== artículos por estado"; curl -s -m 30 "$U/rest/v1/posts?select=status,kind&limit=200" -H "apikey: $K" | head -c 600; echo
             echo "== vault con fechas vacías"; curl -s -m 30 "$U/rest/v1/vault?select=id&or=(starts_on.is.null,ends_on.is.null)" -H "apikey: $K" | head -c 500
           } > servidor.txt 2>&1; cat servidor.txt
       - name: Guardar

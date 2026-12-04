@@ -1,5 +1,9 @@
 package com.hilo.lector.ui
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material.icons.rounded.FolderOpen
 import com.hilo.lector.data.pl
 import android.content.Intent
 import android.Manifest
@@ -97,6 +101,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -192,6 +197,8 @@ fun LibraryScreen(vm: HiloViewModel) {
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     var addMenu by remember { mutableStateOf(false) }
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    val fabExpanded by remember { derivedStateOf { gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset < 40 } }
     var navH by remember { androidx.compose.runtime.mutableIntStateOf(220) }
     // Con el teclado abierto (buscando) la barra de abajo y «Agregar» se esconden para no tapar los resultados
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -355,6 +362,7 @@ fun LibraryScreen(vm: HiloViewModel) {
                 }
             }
             LazyVerticalGrid(
+                state = gridState,
                 columns = if (listView) GridCells.Adaptive(330.dp) else GridCells.Adaptive(112.dp),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = with(LocalDensity.current) { navH.toDp() } + 84.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -385,7 +393,10 @@ fun LibraryScreen(vm: HiloViewModel) {
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface).padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Text("Encuentra tus documentos solo", style = MaterialTheme.typography.titleLarge.copy(fontSize = 17.sp), color = c.ink)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconTile(Icons.Rounded.FolderOpen, c.lines[3], 38.dp)
+                                    Text("Encuentra tus documentos solo", style = MaterialTheme.typography.titleLarge.copy(fontSize = 17.sp), color = c.ink, modifier = Modifier.padding(start = 12.dp))
+                                }
                                 Text(
                                     "Como ReadEra, Hilo puede buscar los PDF, EPUB y Word que ya tienes en el celular y mostrarlos aquí sin copiarlos. Android te pedirá permitir el acceso a los archivos.",
                                     color = c.muted, fontSize = 14.sp,
@@ -432,16 +443,46 @@ fun LibraryScreen(vm: HiloViewModel) {
 
                 if (list.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Text(
-                            when {
-                                q.isNotEmpty() -> "No hay libros que coincidan con «$query»."
-                                section.kind == "trash" -> "La papelera está vacía."
-                                books.none { !it.trashed } -> "Todavía no hay libros. Toca Agregar para abrir un PDF, un EPUB, un documento, fotos de páginas o un texto copiado. También puedes elegir una carpeta en el menú."
-                                else -> "No hay libros en esta sección."
-                            },
-                            color = c.muted, fontSize = 15.sp,
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface).padding(24.dp),
-                        )
+                        val first = q.isEmpty() && section.kind != "trash" && books.none { !it.trashed }
+                        if (first) {
+                            // Biblioteca vacía: una bienvenida con los caminos para empezar, no un párrafo gris
+                            Column(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(22.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                IconTile(Icons.Rounded.AutoStories, c.accent, 64.dp)
+                                Text("Tu biblioteca está lista", color = c.ink, fontFamily = Fonts.display, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                                Text(
+                                    "Agrega un PDF, un EPUB, un Word, fotos de páginas o un texto copiado. Hilo lo prepara para leer y estudiar.",
+                                    color = c.muted, fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 20.sp,
+                                )
+                                Button(
+                                    onClick = { pickFiles.launch(arrayOf("*/*")) }, shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.accentInk),
+                                ) { Icon(Icons.Rounded.Description, null); Spacer(Modifier.width(8.dp)); Text("Agregar archivos") }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = { pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, shape = RoundedCornerShape(14.dp)) {
+                                        Icon(Icons.Rounded.PhotoLibrary, null, tint = c.accent, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Fotos", color = c.ink)
+                                    }
+                                    OutlinedButton(onClick = { vm.pasteDraft = "" }, shape = RoundedCornerShape(14.dp)) {
+                                        Icon(Icons.Rounded.ContentPaste, null, tint = c.accent, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Pegar texto", color = c.ink)
+                                    }
+                                }
+                            }
+                        } else Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface).padding(20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconTile(if (section.kind == "trash") Icons.Rounded.Delete else Icons.Rounded.Search, c.muted, 40.dp)
+                            Text(
+                                when {
+                                    q.isNotEmpty() -> "No hay libros que coincidan con «$query»."
+                                    section.kind == "trash" -> "La papelera está vacía."
+                                    else -> "No hay libros en esta sección."
+                                },
+                                color = c.muted, fontSize = 15.sp, modifier = Modifier.padding(start = 14.dp),
+                            )
+                        }
                     }
                 }
 
@@ -549,8 +590,10 @@ fun LibraryScreen(vm: HiloViewModel) {
             if (!selecting && !imeOpen) Box(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = with(LocalDensity.current) { navH.toDp() } + 16.dp)) {
                 ExtendedFloatingActionButton(
                     onClick = { addMenu = true },
-                    icon = { Icon(Icons.Rounded.Add, null) },
+                    icon = { Icon(Icons.Rounded.Add, "Agregar") },
                     text = { Text("Agregar") },
+                    // Al bajar por la lista se achica a un círculo para no tapar los libros
+                    expanded = fabExpanded,
                     containerColor = c.accent, contentColor = c.accentInk,
                 )
                 DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
@@ -1133,7 +1176,7 @@ private fun ContinueCard(vm: HiloViewModel, b: Book) {
             Text(b.status(), fontSize = 13.sp, color = c.muted)
             LinearProgressIndicator(
                 progress = { b.progress }, color = c.accent, trackColor = c.chip,
-                modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)), gapSize = 0.dp, drawStopIndicator = {},
             )
             // Para los días en que cuesta empezar
             Text(
@@ -1255,7 +1298,7 @@ private fun BookRow(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                     LinearProgressIndicator(
                         progress = { if (b.done) 1f else b.progress }, color = c.accent, trackColor = c.chip,
-                        modifier = Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)),
+                        modifier = Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)), gapSize = 0.dp, drawStopIndicator = {},
                     )
                     Text(if (b.done) "Leído" else "${(b.progress * 100).roundToInt()}%", color = c.muted, fontSize = 12.sp)
                 }

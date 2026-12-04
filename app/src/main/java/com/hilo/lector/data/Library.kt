@@ -26,6 +26,7 @@ import androidx.core.content.FileProvider
 import com.hilo.lector.text.Formats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -131,7 +132,7 @@ class LibraryRepo(private val ctx: Context) {
     fun get(id: String) = _books.value.firstOrNull { it.id == id }
 
     fun update(id: String, f: (Book) -> Book) {
-        _books.value = _books.value.map { if (it.id == id) f(it) else it }
+        _books.update { cur -> cur.map { if (it.id == id) f(it) else it } }
         save()
     }
 
@@ -144,7 +145,7 @@ class LibraryRepo(private val ctx: Context) {
         File(ctx.filesDir, "lines/$id").deleteRecursively()
         File(ctx.filesDir, "flow/$id.txt").delete()
         File(ctx.cacheDir, "analisis/$id.bin").delete()
-        _books.value = _books.value.filter { it.id != id }
+        _books.update { cur -> cur.filter { it.id != id } }
         save()
     }
 
@@ -156,7 +157,7 @@ class LibraryRepo(private val ctx: Context) {
     private fun newId() = "b" + System.currentTimeMillis() + "_" + (counter++)
 
     private fun add(b: Book): Book {
-        _books.value = listOf(b) + _books.value
+        _books.update { cur -> listOf(b) + cur }
         save()
         return b
     }
@@ -310,7 +311,7 @@ class LibraryRepo(private val ctx: Context) {
             }
             ignoreSp.edit().putBoolean("buscado", true).apply()
             if (found.isEmpty()) return@withContext 0
-            _books.value = found + _books.value
+            _books.update { cur -> found + cur }
             // La primera búsqueda no marca nada como «nuevo»: devuelve negativo para avisar distinto
             save()
             // Portadas, páginas, títulos y autores, de a poco
@@ -381,7 +382,7 @@ class LibraryRepo(private val ctx: Context) {
         if (out.isEmpty()) return 0
         val ids = out.map { it.id }.toSet()
         out.forEach { b -> coverOf(b).delete(); File(ctx.filesDir, "flow/${b.id}.txt").delete() }
-        _books.value = _books.value.filter { it.id !in ids }
+        _books.update { cur -> cur.filter { it.id !in ids } }
         save()
         return out.size
     }
@@ -393,7 +394,7 @@ class LibraryRepo(private val ctx: Context) {
     /** Quita la etiqueta «Nuevo» de todos. */
     fun clearNew() {
         if (_books.value.none { it.isNew }) return
-        _books.value = _books.value.map { if (it.isNew) it.copy(isNew = false) else it }
+        _books.update { cur -> cur.map { if (it.isNew) it.copy(isNew = false) else it } }
         save()
     }
 

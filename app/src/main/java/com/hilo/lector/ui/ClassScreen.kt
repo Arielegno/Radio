@@ -1,5 +1,8 @@
 package com.hilo.lector.ui
 
+import androidx.compose.material.icons.rounded.LibraryAdd
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.AccountBalance
 import com.hilo.lector.data.pl
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.Manifest
@@ -172,6 +175,7 @@ private fun ClassList(vm: HiloViewModel) {
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
+                        IconTile(Icons.Rounded.AccountBalance, c.lines[3], 52.dp)
                         Text("Tu biblioteca de referencia por campo", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text(
                             "Un área junta todos los documentos de un campo para siempre: por ejemplo, todas las leyes de Honduras. Hilo aprende de ellos: " +
@@ -187,6 +191,7 @@ private fun ClassList(vm: HiloViewModel) {
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
+                        IconTile(Icons.Rounded.School, c.accent, 52.dp)
                         Text("Organiza tu estudio por materia", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text(
                             "Crea una clase (por ejemplo «Sociología General») y agrégale libros, documentos y fotos de la pizarra. " +
@@ -229,7 +234,7 @@ private fun ClassCard(vm: HiloViewModel, cl: Clase, onOpen: () -> Unit) {
                 color = c.muted, fontSize = 13.sp, maxLines = 1,
             )
             if (exam != null) Text("📅 ${exam.title.ifBlank { "Examen" }} ${inDays(exam.day)}", color = if (exam.day - today() <= 7) c.lines[0] else c.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            LinearProgressIndicator(progress = { prog }, color = Color(cl.color), trackColor = c.chip, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(5.dp).clip(RoundedCornerShape(3.dp)))
+            LinearProgressIndicator(progress = { prog }, color = Color(cl.color), trackColor = c.chip, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(5.dp).clip(RoundedCornerShape(3.dp)), gapSize = 0.dp, drawStopIndicator = {})
         }
     }
 }
@@ -467,7 +472,15 @@ private fun MaterialsTab(vm: HiloViewModel, cl: Clase, books: List<Book>) {
                 confirmButton = { TextButton(onClick = { pickAreas = false }) { Text("Listo") } },
             )
         }
-        if (books.isEmpty()) item { Text("Todavía no hay materiales.", color = c.muted, modifier = Modifier.padding(vertical = 20.dp)) }
+        if (books.isEmpty()) item {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, c.line, RoundedCornerShape(16.dp)).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconTile(Icons.Rounded.LibraryAdd, c.muted, 40.dp)
+                Text("Todavía no hay materiales. Agrégalos con los botones de arriba.", color = c.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 14.dp))
+            }
+        }
         items(books, key = { it.id }) { b ->
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface).clickable { vm.open(b) }.padding(10.dp),
@@ -477,7 +490,7 @@ private fun MaterialsTab(vm: HiloViewModel, cl: Clase, books: List<Book>) {
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(b.title, color = c.ink, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(listOfNotNull(b.author.takeIf { it.isNotBlank() }, com.hilo.lector.text.Formats.label(b.type)).joinToString(" · "), color = c.muted, fontSize = 12.sp, maxLines = 1)
-                    LinearProgressIndicator(progress = { b.progress }, color = Color(cl.color), trackColor = c.chip, modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)))
+                    LinearProgressIndicator(progress = { b.progress }, color = Color(cl.color), trackColor = c.chip, modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)), gapSize = 0.dp, drawStopIndicator = {})
                 }
                 TextButton(onClick = { vm.openStudy(b.id) }) { Text("Estudiar") }
                 IconButton(onClick = { vm.classes.removeBook(cl.id, b.id); vm.undoable("Quitado de la clase") { vm.classes.addBooks(cl.id, listOf(b.id)) } }) {
@@ -905,7 +918,7 @@ private fun ClassStudyTab(vm: HiloViewModel, cl: Clase, books: List<Book>, docs:
                         Text(b.title, color = c.ink, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text("${(b.progress * 100).roundToInt()} %", color = c.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
                     }
-                    LinearProgressIndicator(progress = { b.progress }, color = Color(cl.color), trackColor = c.chip, modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)))
+                    LinearProgressIndicator(progress = { b.progress }, color = Color(cl.color), trackColor = c.chip, modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)), gapSize = 0.dp, drawStopIndicator = {})
                 }
             }
         }

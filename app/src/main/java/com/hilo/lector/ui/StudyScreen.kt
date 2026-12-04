@@ -2,6 +2,20 @@
 
 package com.hilo.lector.ui
 
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.BorderColor
+import androidx.compose.material.icons.rounded.StickyNote2
+import androidx.compose.material.icons.rounded.Timeline
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.Abc
+import androidx.compose.material.icons.rounded.BubbleChart
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Route
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import com.hilo.lector.data.pl
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.QuestionMark
@@ -126,7 +140,7 @@ private const val SESSION = 15
 private val ANALYSIS_TABS = setOf("ruta", "juegos", "guia", "palabras", "glosario", "mapa", "ley", "plazos", "autores", "tiempo")
 
 private fun tabsFor(a: Analysis?): List<Pair<String, String>> = buildList {
-    add("ruta" to "Ruta"); add("juegos" to "🎮 Juegos"); add("guia" to "Guía"); add("palabras" to "Palabras"); add("glosario" to "Glosario"); add("mapa" to "Mapa")
+    add("ruta" to "Ruta"); add("juegos" to "Juegos"); add("guia" to "Guía"); add("palabras" to "Palabras"); add("glosario" to "Glosario"); add("mapa" to "Mapa")
     if (a?.law?.isLaw == true) add("ley" to "Ley")
     if (a?.law?.deadlines?.isNotEmpty() == true) add("plazos" to "Plazos")
     if (a?.authors?.isNotEmpty() == true) add("autores" to "Autores")
@@ -375,7 +389,7 @@ fun StudyScreen(vm: HiloViewModel, bookId: String?) {
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface).clickable { vm.screen = com.hilo.lector.Screen.Classes() }.padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("🎓", fontSize = 20.sp)
+                        IconTile(Icons.Rounded.School, c.lines[3])
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text("Tus clases (${vm.classes.classes.size})", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Text("Estudia por materia: mapa de toda la clase, síntesis por temas y simulacro.", color = c.muted, fontSize = 13.sp)
@@ -400,7 +414,7 @@ fun StudyScreen(vm: HiloViewModel, bookId: String?) {
                         }.padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("🎮", fontSize = 22.sp)
+                        IconTile(Icons.Rounded.SportsEsports, c.lines[4])
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text("Juegos con tus textos", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Text("Rondas cortas para comprender, conectar ideas y recordar lo que lees.", color = c.muted, fontSize = 13.sp)
@@ -414,7 +428,7 @@ fun StudyScreen(vm: HiloViewModel, bookId: String?) {
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface).clickable { vm.toolsOpen = true }.padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("√", color = c.accent, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                        IconTile(Icons.Rounded.Calculate, c.lines[1])
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text("Herramientas", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Text("Calculadora, graficador, fasores, matrices, estadística, APA, foto a texto y más.", color = c.muted, fontSize = 13.sp)
@@ -431,7 +445,7 @@ fun StudyScreen(vm: HiloViewModel, bookId: String?) {
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.band).clickable { energy = true }.padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("🔋", fontSize = 20.sp)
+                            IconTile(Icons.Rounded.BatteryChargingFull, c.lines[2])
                             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                 Text("¿Cómo está tu energía?", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                 Text("Te propongo qué hacer hoy según cómo te sientes.", color = c.muted, fontSize = 13.sp)
@@ -533,25 +547,25 @@ fun StudyScreen(vm: HiloViewModel, bookId: String?) {
                     val tabs = tabsFor(analysis).filter { !simple || it.first in setOf("ruta", "juegos", "tarjetas", "resaltados", "apuntes") }
                     if (analysis != null && tabs.none { it.first == tab }) tab = "ruta"
                     item {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (simple) Text(
-                                "Más herramientas…", color = c.accent, fontSize = 14.sp,
-                                modifier = Modifier.clip(RoundedCornerShape(50)).background(c.surface).clickable { moreTabs = true }.padding(horizontal = 14.dp, vertical = 8.dp),
-                            )
+                        // Una sola fila que se desliza (antes eran cuatro renglones de botones): icono + nombre
+                        val rowScroll = rememberScrollState()
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rowScroll),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             // «?» de la pestaña que estás viendo
                             HelpButton(vm, when (tab) {
                                 "ruta" -> "ruta"; "juegos" -> "juegos"; "guia" -> "guia-tab"; "palabras" -> "palabras"; "glosario" -> "glosario"; "mapa" -> "mapa"
                                 "ley" -> "ley"; "plazos" -> "plazos"; "autores", "tiempo" -> "autores"; "fichas" -> "fichas"; "citas" -> "citas"
                                 "tarjetas", "resaltados", "apuntes" -> "tarjetas-tab"; else -> "sala"
                             }, tint = c.accent)
-                            tabs.forEach { (k, t) ->
-                                val on = k == tab
-                                Text(
-                                    t, color = if (on) c.accentInk else c.ink, fontSize = 14.sp,
-                                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) c.accent else c.surface)
-                                        .clickable { tab = k }.padding(horizontal = 14.dp, vertical = 8.dp),
-                                )
-                            }
+                            tabs.forEach { (k, t) -> RoomTab(k, t, k == tab) { tab = k } }
+                            if (simple) Text(
+                                "Más…", color = c.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp, c.accent.copy(alpha = 0.5f), RoundedCornerShape(50))
+                                    .clickable { moreTabs = true }.padding(horizontal = 14.dp, vertical = 9.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
                         }
                     }
                     if (tab in ANALYSIS_TABS) {
@@ -1003,7 +1017,7 @@ private fun ReviewSession(
                 LinearProgressIndicator(
                     progress = { if (queue.isEmpty()) 1f else idx.toFloat() / queue.size },
                     color = c.accent, trackColor = c.chip,
-                    modifier = Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)),
+                    modifier = Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)), gapSize = 0.dp, drawStopIndicator = {},
                 )
                 Text("  ${minOf(idx + 1, queue.size)} / ${queue.size}", color = c.muted, fontSize = 14.sp)
                 HelpButton(vm, "repaso", size = 18.dp)
@@ -1530,5 +1544,42 @@ private fun SheetChip(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
     ) {
         Icon(icon, null, tint = c.accent, modifier = Modifier.size(18.dp))
         Text(label, color = c.ink, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
+    }
+}
+
+private fun roomIcon(k: String) = when (k) {
+    "ruta" -> Icons.Rounded.Route
+    "juegos" -> Icons.Rounded.SportsEsports
+    "guia" -> Icons.Rounded.MenuBook
+    "palabras" -> Icons.Rounded.BubbleChart
+    "glosario" -> Icons.Rounded.Abc
+    "mapa" -> Icons.Rounded.Hub
+    "ley" -> Icons.Rounded.Gavel
+    "plazos" -> Icons.Rounded.Event
+    "autores" -> Icons.Rounded.Groups
+    "tiempo" -> Icons.Rounded.Timeline
+    "fichas" -> Icons.Rounded.StickyNote2
+    "citas" -> Icons.Rounded.FormatQuote
+    "tarjetas" -> Icons.Rounded.Style
+    "resaltados" -> Icons.Rounded.BorderColor
+    else -> Icons.Rounded.EditNote
+}
+
+/** Pestaña de la sala de estudio: la elegida se pinta y se acomoda a la vista. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun RoomTab(key: String, label: String, on: Boolean, onClick: () -> Unit) {
+    val c = LocalHilo.current
+    val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    LaunchedEffect(on) { if (on) runCatching { bring.bringIntoView() } }
+    Row(
+        Modifier.bringIntoViewRequester(bring).clip(RoundedCornerShape(50))
+            .background(if (on) c.accent else c.surface)
+            .border(1.dp, if (on) c.accent else c.line.copy(alpha = 0.6f), RoundedCornerShape(50))
+            .clickable(onClick = onClick).padding(start = 12.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(roomIcon(key), null, tint = if (on) c.accentInk else c.accent, modifier = Modifier.size(17.dp))
+        Text(label, color = if (on) c.accentInk else c.ink, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +30,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -52,6 +54,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -511,30 +515,52 @@ fun BookCover(vm: HiloViewModel, book: Book, modifier: Modifier = Modifier, init
     }
 }
 
-/** Portada de colores con la inicial, para libros sin imagen. */
+/**
+ * Portada para libros sin imagen: como la tapa de una colección de bolsillo. Un color propio por libro,
+ * una franja con el título en letra de imprenta y un filete arriba. En miniatura muestra solo la inicial.
+ */
 @Composable
 fun GeneratedCover(title: String, initialSize: Int) {
     val c = LocalHilo.current
     var h = 7
     for (ch in title) h = h * 31 + ch.code
-    val a = Math.floorMod(h, 5)
-    var b = Math.floorMod(h shr 4, 5)
-    if (b == a) b = (a + 2) % 5
-    val initial = title.trimStart { !it.isLetterOrDigit() }.firstOrNull()?.uppercase() ?: "H"
-    Box(
+    val a = Math.floorMod(h, c.lines.size)
+    var b = Math.floorMod(h shr 4, c.lines.size)
+    if (b == a) b = (a + 2) % c.lines.size
+    val base = c.lines[a]
+    val second = c.lines[b]
+    val clean = title.trim().trimStart { !it.isLetterOrDigit() }
+    val initial = clean.firstOrNull()?.uppercase() ?: "H"
+    BoxWithConstraints(
         Modifier.fillMaxSize()
-            .background(Brush.linearGradient(listOf(c.lines[a], c.lines[b])))
+            .background(Brush.verticalGradient(listOf(lerp(base, Color.White, 0.08f), lerp(base, Color.Black, 0.28f))))
             .drawBehind {
-                val step = size.height / 9f
-                var y = step
-                while (y < size.height) {
-                    drawLine(Color.White.copy(alpha = 0.16f), Offset(0f, y), Offset(size.width, y), strokeWidth = 2f)
-                    y += step
-                }
-            }
-            .padding(10.dp),
+                // Un arco grande del segundo color, apenas visible: le da profundidad sin distraer
+                drawCircle(second.copy(alpha = 0.35f), radius = size.width * 0.9f, center = Offset(size.width * 1.05f, size.height * 0.98f))
+                drawCircle(Color.White.copy(alpha = 0.07f), radius = size.width * 0.55f, center = Offset(-size.width * 0.1f, size.height * 0.05f))
+                // Filete del lomo
+                drawRect(Color.Black.copy(alpha = 0.18f), topLeft = Offset.Zero, size = androidx.compose.ui.geometry.Size(size.width * 0.06f, size.height))
+            },
     ) {
-        Text(initial, fontSize = initialSize.sp, fontFamily = Fonts.display, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.9f))
+        val small = maxWidth < 56.dp
+        if (small) {
+            Text(
+                initial, fontSize = initialSize.sp, fontFamily = Fonts.display, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.95f),
+                modifier = Modifier.align(Alignment.Center),
+            )
+        } else {
+            val pad = maxWidth * 0.11f
+            Column(Modifier.fillMaxSize().padding(start = pad * 1.2f, end = pad, top = pad, bottom = pad)) {
+                Box(Modifier.width(maxWidth * 0.22f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.85f)))
+                Spacer(Modifier.height(pad * 0.8f))
+                Text(
+                    clean.ifBlank { "Sin título" },
+                    color = Color.White, fontFamily = Fonts.display, fontWeight = FontWeight.Bold,
+                    fontSize = (maxWidth.value / 6.4f).coerceIn(9.5f, 22f).sp, lineHeight = (maxWidth.value / 5.4f).coerceIn(11.5f, 26f).sp,
+                    maxLines = 5, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
@@ -567,4 +593,13 @@ fun ModeSwatches(selected: Int, onSelect: (Int) -> Unit) {
             }
         }
     }
+}
+
+/** Icono dentro de un cuadrado redondeado de su color: la entrada de cada sección (Clases, Juegos, Herramientas…). */
+@Composable
+fun IconTile(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, size: androidx.compose.ui.unit.Dp = 42.dp) {
+    Box(
+        Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(tint.copy(alpha = 0.15f)),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.55f)) }
 }

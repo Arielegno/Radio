@@ -985,7 +985,7 @@ fun GuideTab(vm: HiloViewModel, book: Book, a: Analysis, onPractice: (String, Li
             Text("$nDone de $n ${if (n == 1) "capítulo estudiado" else "capítulos estudiados"}. Un capítulo a la vez: lee, mira las ideas clave y practica las preguntas.", color = c.muted, fontSize = 13.sp)
             LinearProgressIndicator(
                 progress = { if (n == 0) 0f else nDone.toFloat() / n }, color = c.accent, trackColor = c.chip,
-                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)), gapSize = 0.dp, drawStopIndicator = {},
             )
         }
         a.guides.forEach { g -> ChapterCard(vm, book, g, g.chapter.startPara in done, open == g.chapter.startPara, onToggle = {

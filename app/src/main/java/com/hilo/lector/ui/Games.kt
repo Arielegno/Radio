@@ -1,5 +1,8 @@
 package com.hilo.lector.ui
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -343,9 +346,10 @@ fun GamePlayer(vm: HiloViewModel, book: Book, a: Analysis, key: String, onClose:
             if (streak >= 2) Text("🔥 $streak  ", color = c.lines[2], fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Text("⭐ $points", color = c.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
+        val shown by animateFloatAsState((idx.toFloat() / items.size), tween(400), label = "avance")
         LinearProgressIndicator(
-            progress = { idx.toFloat() / items.size }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
-            color = c.accent, trackColor = c.line,
+            progress = { shown }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)),
+            color = c.accent, trackColor = c.line, drawStopIndicator = {}, gapSize = 0.dp,
         )
         when (item) {
             is GItem.Choice -> ChoiceGame(vm, book, item, onDone = { s, m -> record(item, s, m) }, onNext = { next() })
@@ -363,7 +367,11 @@ fun GamePlayer(vm: HiloViewModel, book: Book, a: Analysis, key: String, onClose:
 @Composable
 private fun PromptCard(content: @Composable () -> Unit) {
     val c = LocalHilo.current
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface).padding(18.dp)) { content() }
+    // Tarjeta de la pregunta: con una franja del color de Hilo a la izquierda, para que se distinga de las opciones
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface).height(IntrinsicSize.Min)) {
+        Box(Modifier.width(5.dp).fillMaxHeight().background(c.accent))
+        Box(Modifier.weight(1f).padding(18.dp)) { content() }
+    }
 }
 
 /** Texto con el hueco «_____» resaltado. */
@@ -386,7 +394,7 @@ private fun BlankText(t: String, size: Int = 18) {
 
 /** Botón grande de respuesta; al corregir se pinta verde (correcta) o rojo (la que elegiste mal). */
 @Composable
-private fun AnswerButton(text: String, state: Int, enabled: Boolean, onClick: () -> Unit) {
+private fun AnswerButton(text: String, state: Int, enabled: Boolean, index: Int = -1, onClick: () -> Unit) {
     // state: 0 normal, 1 correcta, 2 elegida y mal, 3 atenuada
     val c = LocalHilo.current
     val good = c.lines[1]; val bad = c.lines[0]
@@ -399,8 +407,18 @@ private fun AnswerButton(text: String, state: Int, enabled: Boolean, onClick: ()
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Letra de la opción (A, B, C…) en un círculo: al corregir, se vuelve ✓ o ✗
+        if (index >= 0) {
+            val badge = when (state) { 1 -> good; 2 -> bad; else -> c.chip }
+            Box(Modifier.padding(end = 12.dp).size(30.dp).clip(CircleShape).background(badge), contentAlignment = Alignment.Center) {
+                Text(
+                    when (state) { 1 -> "✓"; 2 -> "✗"; else -> ('A' + index).toString() },
+                    color = if (state == 1 || state == 2) Color.White else c.muted, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                )
+            }
+        }
         Text(text, color = if (state == 3) c.muted else c.ink, fontSize = 16.sp, lineHeight = 22.sp, modifier = Modifier.weight(1f))
-        when (state) {
+        if (index < 0) when (state) {
             1 -> Text("✓", color = good, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             2 -> Text("✗", color = bad, fontWeight = FontWeight.Bold, fontSize = 18.sp)
         }
@@ -493,7 +511,7 @@ private fun ChoiceGame(vm: HiloViewModel, book: Book, item: GItem.Choice, onDone
                 i == picked -> 2
                 else -> 3
             }
-            AnswerButton(o, st, enabled = !answered) { picked = i; onDone(if (i == q.answer) 1.0 else 0.0, miss) }
+            AnswerButton(o, st, enabled = !answered, index = i) { picked = i; onDone(if (i == q.answer) 1.0 else 0.0, miss) }
         }
     }
 
@@ -716,7 +734,7 @@ private fun TrueFalseGame(vm: HiloViewModel, book: Book, item: GItem.TrueFalse, 
     Text("¿La frase dice lo mismo que el texto?", color = c.muted, fontSize = 14.sp)
     if (item.seconds > 0 && answer == null) LinearProgressIndicator(
         progress = { left / (item.seconds * 10f) }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
-        color = if (left < 30) c.lines[0] else c.lines[2], trackColor = c.line,
+        color = if (left < 30) c.lines[0] else c.lines[2], trackColor = c.line, gapSize = 0.dp, drawStopIndicator = {},
     )
     PromptCard { Text(q.statement, color = c.ink, fontSize = 19.sp, lineHeight = 27.sp) }
     if (answer == null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -836,7 +854,7 @@ private fun FlashGame(vm: HiloViewModel, book: Book, item: GItem.Flash, onDone: 
             Text("Lee con atención…", color = c.muted, fontSize = 14.sp)
             LinearProgressIndicator(
                 progress = { left / (q.seconds * 10f) }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
-                color = if (left < 20) c.lines[0] else c.lines[2], trackColor = c.line,
+                color = if (left < 20) c.lines[0] else c.lines[2], trackColor = c.line, gapSize = 0.dp, drawStopIndicator = {},
             )
             PromptCard { Text(q.passage, color = c.ink, fontSize = 20.sp, lineHeight = 29.sp) }
             TextButton(onClick = { phase = 2 }) { Text("Ya la leí") }

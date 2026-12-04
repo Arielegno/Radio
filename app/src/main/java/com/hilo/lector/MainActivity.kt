@@ -55,6 +55,17 @@ import com.hilo.lector.ui.TimerSheet
 class MainActivity : ComponentActivity() {
     private val vm: HiloViewModel by viewModels()
 
+    /**
+     * Hilo está escrito en español: si el celular está en otro idioma, los textos que pone Android
+     * (el calendario para elegir la fecha del examen, «Pegar», «Seleccionar todo») también van en español.
+     */
+    override fun attachBaseContext(base: android.content.Context) {
+        val conf = base.resources.configuration
+        if (conf.locales[0].language == "es") return super.attachBaseContext(base)
+        val es = android.content.res.Configuration(conf).apply { setLocale(java.util.Locale.forLanguageTag("es-419")) }
+        super.attachBaseContext(base.createConfigurationContext(es))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

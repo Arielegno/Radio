@@ -126,6 +126,7 @@ fun disciplineOf(a: Analysis?): String = when {
 fun OverlayFrame(title: String, onClose: () -> Unit, scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalHilo.current
     BackHandler(onBack = onClose)
+    FullScreenDialogBars(c.dark)
     Box(
         Modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.safeDrawing).pointerInput(Unit) { detectTapGestures { } },
         contentAlignment = Alignment.TopCenter,
@@ -408,7 +409,7 @@ private fun Pretest(vm: HiloViewModel, book: Book, a: Analysis, onClose: () -> U
             qs.isEmpty() -> Text("No encontré preguntas en este documento todavía.", color = c.ink)
             i < qs.size -> {
                 val q = qs[i]
-                LinearProgressIndicator(progress = { i / qs.size.toFloat() }, color = c.accent, trackColor = c.chip, modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(progress = { i / qs.size.toFloat() }, color = c.accent, trackColor = c.chip, modifier = Modifier.fillMaxWidth(), gapSize = 0.dp, drawStopIndicator = {})
                 Text("Pregunta ${i + 1} de ${qs.size}", color = c.muted, fontSize = 13.sp)
                 Text(q.q, color = c.ink, fontSize = 20.sp, lineHeight = 27.sp)
                 OutlinedTextField(ans, { ans = it }, placeholder = { Text("Lo que creas (o «ni idea»)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
@@ -817,7 +818,7 @@ private fun Simulacro(vm: HiloViewModel, book: Book?, onReview: (List<StudyCard>
             Text("Pregunta ${i + 1} de ${list.size}", color = c.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
             if (minutes > 0) Text("%d:%02d".format(left / 60, left % 60), color = if (left < 60) c.lines[0] else c.ink, fontWeight = FontWeight.Bold)
         }
-        LinearProgressIndicator(progress = { i / list.size.toFloat() }, color = c.accent, trackColor = c.chip, modifier = Modifier.fillMaxWidth())
+        LinearProgressIndicator(progress = { i / list.size.toFloat() }, color = c.accent, trackColor = c.chip, modifier = Modifier.fillMaxWidth(), gapSize = 0.dp, drawStopIndicator = {})
         Text(q.front, color = c.ink, fontSize = 20.sp, lineHeight = 27.sp)
         // Opción múltiple cuando la respuesta es corta; si no, te autocorriges
         val options = remember(q.id, written) {
@@ -947,7 +948,7 @@ fun StatsView(vm: HiloViewModel, onClose: () -> Unit) {
                 Column(Modifier.padding(vertical = 4.dp)) {
                     Text(title, color = c.ink, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        LinearProgressIndicator(progress = { (r ?: 0.0).toFloat() }, color = if ((r ?: 0.0) < 0.7) c.lines[2] else c.accent, trackColor = c.chip, modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)))
+                        LinearProgressIndicator(progress = { (r ?: 0.0).toFloat() }, color = if ((r ?: 0.0) < 0.7) c.lines[2] else c.accent, trackColor = c.chip, modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)), gapSize = 0.dp, drawStopIndicator = {})
                         Text(
                             "  " + (r?.let { "nota ${"%.1f".format(it * 10)}" } ?: "sin repasos") + if (fr > 0) " · $fr frágiles" else "",
                             color = c.muted, fontSize = 12.sp,
@@ -971,7 +972,7 @@ fun StatsView(vm: HiloViewModel, onClose: () -> Unit) {
                 val avg = if (l.isEmpty()) 0f else l.map { it.score }.average().toFloat() / 100f
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(lv, color = c.ink, fontSize = 13.sp, modifier = Modifier.width(80.dp))
-                    LinearProgressIndicator(progress = { avg }, color = c.accent, trackColor = c.chip, modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)))
+                    LinearProgressIndicator(progress = { avg }, color = c.accent, trackColor = c.chip, modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)), gapSize = 0.dp, drawStopIndicator = {})
                     Text("  ${l.size}", color = c.muted, fontSize = 12.sp)
                 }
             }
@@ -998,4 +999,26 @@ fun gradeWritten(answer: String, expected: String): Pair<Int, List<String>> {
     val stems = words(answer).map { fold(it).take(5) }.toHashSet()
     val missing = keys.filter { fold(it).take(5) !in stems }
     return ((keys.size - missing.size) * 100 / keys.size) to missing.take(8)
+}
+
+/**
+ * Las pantallas que se abren encima (herramientas, juegos, estadísticas) van dentro de un diálogo.
+ * Android oscurece la barra de estado y la de navegación detrás de un diálogo: quedaban grises.
+ * Aquí el diálogo ocupa también esas barras y las pinta del mismo color que la pantalla.
+ */
+@Composable
+fun FullScreenDialogBars(dark: Boolean) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.SideEffect {
+        val w = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return@SideEffect
+        w.setDimAmount(0f)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(w, false)
+        @Suppress("DEPRECATION")
+        run { w.statusBarColor = android.graphics.Color.TRANSPARENT; w.navigationBarColor = android.graphics.Color.TRANSPARENT }
+        androidx.core.view.WindowInsetsControllerCompat(w, view).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+        w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+    }
 }

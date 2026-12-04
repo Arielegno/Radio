@@ -330,7 +330,7 @@ fun FlowView(
             if (pr != null && pr.second > 0) {
                 LinearProgressIndicator(
                     progress = { (pr.first + 1f) / pr.second }, color = c.accent, trackColor = c.chip,
-                    modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp),
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp), gapSize = 0.dp, drawStopIndicator = {},
                 )
                 Spacer(Modifier.height(8.dp))
                 Text("Página ${pr.first + 1} de ${pr.second}", color = mode.muted)

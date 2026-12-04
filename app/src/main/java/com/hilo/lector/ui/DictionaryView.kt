@@ -174,7 +174,7 @@ fun DictDownloads(vm: HiloViewModel) {
                         },
                         color = c.muted, fontSize = 12.sp,
                     )
-                    if (prog != null) LinearProgressIndicator(progress = { prog }, modifier = Modifier.fillMaxWidth().height(4.dp).padding(top = 4.dp))
+                    if (prog != null) LinearProgressIndicator(progress = { prog }, modifier = Modifier.fillMaxWidth().height(4.dp).padding(top = 4.dp), gapSize = 0.dp, drawStopIndicator = {})
                 }
                 when {
                     prog != null -> {}

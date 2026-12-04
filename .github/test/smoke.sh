@@ -40,6 +40,19 @@ tap() {   # tap "texto o descripción" [parcial]
   rm -f /tmp/ui.xml
   ui
   local xy; xy=$(python3 $F/find.py /tmp/ui.xml "$1" $2)
+  # Si no está a la vista, puede estar escondido en una fila de pestañas que se desliza de lado
+  if [ -z "$xy" ]; then
+    local y dir k
+    for y in $(python3 $F/find.py /tmp/ui.xml --filas); do
+      for dir in izq der; do
+        for k in 1 2 3; do
+          if [ $dir = izq ]; then adb shell input swipe 900 $y 250 $y 300; else adb shell input swipe 250 $y 900 $y 300; fi
+          sleep 0.6; rm -f /tmp/ui.xml; ui
+          xy=$(python3 $F/find.py /tmp/ui.xml "$1" $2); [ -n "$xy" ] && break 3
+        done
+      done
+    done
+  fi
   if [ -n "$xy" ]; then adb shell input tap $xy; echo "TAP OK: $1" >> $OUT/steps.txt
   else echo "NO ENCONTRADO: $1" >> $OUT/steps.txt; cp /tmp/ui.xml "$OUT/ui-$(echo $1 | tr ' /' '__').xml" 2>/dev/null; fi
 }

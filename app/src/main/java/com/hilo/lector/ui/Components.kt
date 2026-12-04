@@ -542,21 +542,22 @@ fun GeneratedCover(title: String, initialSize: Int) {
                 drawRect(Color.Black.copy(alpha = 0.18f), topLeft = Offset.Zero, size = androidx.compose.ui.geometry.Size(size.width * 0.06f, size.height))
             },
     ) {
-        val small = maxWidth < 56.dp
+        val w = maxWidth
+        val small = w < 56.dp
         if (small) {
             Text(
                 initial, fontSize = initialSize.sp, fontFamily = Fonts.display, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.95f),
                 modifier = Modifier.align(Alignment.Center),
             )
         } else {
-            val pad = maxWidth * 0.11f
+            val pad = w * 0.11f
             Column(Modifier.fillMaxSize().padding(start = pad * 1.2f, end = pad, top = pad, bottom = pad)) {
-                Box(Modifier.width(maxWidth * 0.22f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.85f)))
+                Box(Modifier.width(w * 0.22f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.85f)))
                 Spacer(Modifier.height(pad * 0.8f))
                 Text(
                     clean.ifBlank { "Sin título" },
                     color = Color.White, fontFamily = Fonts.display, fontWeight = FontWeight.Bold,
-                    fontSize = (maxWidth.value / 6.4f).coerceIn(9.5f, 22f).sp, lineHeight = (maxWidth.value / 5.4f).coerceIn(11.5f, 26f).sp,
+                    fontSize = (w.value / 6.4f).coerceIn(9.5f, 22f).sp, lineHeight = (w.value / 5.4f).coerceIn(11.5f, 26f).sp,
                     maxLines = 5, overflow = TextOverflow.Ellipsis,
                 )
             }

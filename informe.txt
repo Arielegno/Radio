@@ -1,0 +1,142 @@
+PRUEBA DE ESTRÉS Y DEPURACIÓN DE HILO — 2026-12-04 16:59 UTC
+Dispositivo: sdk_gphone_x86_64 · Android 11 · Physical size: 1080x2400
+total 6680
+drwxr-xr-x  2 runner runner    4096 Dec  4 16:59 .
+drwxrwxrwt 14 root   root      4096 Dec  4 16:59 ..
+-rw-r--r--  1 runner runner 3045379 Dec  4 16:59 estudio.json
+-rw-r--r--  1 runner runner  649118 Dec  4 16:59 ley_grande.txt
+-rw-r--r--  1 runner runner 2379688 Dec  4 16:59 libro_grande.txt
+-rw-r--r--  1 runner runner  749856 Dec  4 16:59 pdf_grande.pdf
+
+1. ARRANQUE
+  Arranque en frío 1: TotalTime: 2918
+  Arranque en frío 2: TotalTime: 3114
+  Arranque en frío 3: TotalTime: 1657
+  Memoria (biblioteca):  TOTAL PSS: 121765 TOTAL RSS: 235212 TOTAL SWAP (KB): 0
+
+2. LIBRO DE 300.000 PALABRAS
+  Abierto: vivo
+  Fluidez (40 deslizadas rápidas en el libro): Total frames rendered: 374 Janky frames: 373 (99.73%) 
+  Memoria (libro abierto):  TOTAL PSS: 103838 TOTAL RSS: 220312 TOTAL SWAP (KB): 0
+  Análisis completo de la sala de estudio: más de 240 s
+  Cuadros dibujados en 4 s sin tocar nada (debería ser casi 0): Total frames rendered: 0
+  Lectura de pantalla: UI hierchary dumped to: /sdcard/ui.xml 
+  (no encontré «Mapa»)
+  (no encontré «Línea de tiempo»)
+  Memoria (análisis del libro):  TOTAL PSS: 163916 TOTAL RSS: 284124 TOTAL SWAP (KB): 0
+  Estado: vivo
+
+3. CÓDIGO DE 3000 ARTÍCULOS
+  Índice de la ley listo: más de 240 s
+  (no encontré «Ley»)
+  (no encontré «Ir al artículo…»)
+  (no encontré «Ver»)
+  (no encontré «Plazos»)
+  Memoria (código):  TOTAL PSS: 90547 TOTAL RSS: 210060 TOTAL SWAP (KB): 0
+  Estado: vivo
+
+4. PDF DE 400 PÁGINAS
+  Fluidez (60 deslizadas en el PDF): Total frames rendered: 488 Janky frames: 488 (100.00%) 
+  Memoria (PDF):  TOTAL PSS: 197336 TOTAL RSS: 317828 TOTAL SWAP (KB): 0
+  Detalle de memoria del PDF:  Java Heap: 28740 45660; Native Heap: 111600 114052; Code: 16544 123940; Stack: 1372 1384; Graphics: 0 0; Private Other: 5948;
+  Texto de las 400 páginas analizado: más de 600 s
+  Estado: vivo
+
+5. 5000 TARJETAS
+  Abrir Estudio con 5000 tarjetas: ~3 s
+  Repasar 15 tarjetas (con lectura de pantalla entre toques): 63 s
+  Memoria (repaso):  TOTAL PSS: 84142 TOTAL RSS: 202912 TOTAL SWAP (KB): 0
+  Estado: vivo
+
+6. GIROS DE PANTALLA
+  10 giros en el lector: vivo
+  6 giros en la sala de estudio: vivo
+
+7. TOQUES AL AZAR (monkey, 8000 eventos)
+  Events injected: 8000
+  Cierres detectados por monkey: 0
+  Bloqueos (ANR) detectados por monkey: 1
+  Memoria (tras monkey):  TOTAL PSS: 75670 TOTAL RSS: 196748 TOTAL SWAP (KB): 0
+
+8. REGISTRO DEL SISTEMA
+  Traza de bloqueo anr_2026-12-04-17-27-33-984:  at com.hilo.lector.HiloViewModelKt.indexThread$lambda$3$lambda$2(HiloViewModel.kt:72)  at com.hilo.lector.HiloViewModelKt.$r8$lambda$Jyn5wrElLpZtpGo-GI_q3swvO5U(HiloViewModel.kt:0)  at com.hilo.lector.HiloViewModelKt$$ExternalSyntheticLambda3.run(R8$$SyntheticClass:0) 
+  Cierres inesperados (FATAL): 0
+  Bloqueos (ANR): 0
+  Falta de memoria (OutOfMemory): 0
+  Avisos del modo estricto: 145
+      36 × DiskReadViolation en com.hilo.lector.MainActivityKt.HiloRoot
+      36 × DiskReadViolation en com.hilo.lector.MainActivityKt$HiloRoot$4$1.invokeSuspend
+      24 × DiskReadViolation en com.hilo.lector.MainActivity.getVm
+      24 × DiskReadViolation en com.hilo.lector.HiloViewModel.onStart
+       7 × DiskReadViolation en com.hilo.lector.ui.ReaderScreenKt.ReaderScreen
+       5 × DiskReadViolation en com.hilo.lector.HiloViewModel.studyText
+       4 × DiskReadViolation en ?
+       4 × LeakedClosableViolation en ?
+       1 × LeakedClosableViolation en com.hilo.lector.ui.Speaker.onInit
+       1 × DiskReadViolation en com.hilo.lector.ui.Speaker.onInit
+       1 × DiskReadViolation en com.hilo.lector.ui.ReaderScreenKt$rememberEngine$st$2$1.invokeSuspend
+       1 × DiskReadViolation en com.hilo.lector.Stats.add
+       1 × DiskReadViolation en com.hilo.lector.Stats.today
+
+9. TIEMPOS MEDIDOS POR HILO
+    carga biblioteca: 8 ms
+    carga ajustes: 55 ms
+    carga motor: 68 ms
+    carga clases: 4 ms
+    carga tarjetas: 377 ms
+    pantalla esperó la carga: 350 ms
+    carga biblioteca: 31 ms
+    carga ajustes: 4 ms
+    carga clases: 9 ms
+    carga motor: 42 ms
+    carga tarjetas: 357 ms
+    pantalla esperó la carga: 326 ms
+    carga biblioteca: 25 ms
+    carga motor: 43 ms
+    carga clases: 1 ms
+    carga ajustes: 10 ms
+    carga tarjetas: 248 ms
+    pantalla esperó la carga: 222 ms
+    carga motor: 4 ms
+    carga ajustes: 7 ms
+    carga clases: 1 ms
+    carga biblioteca: 28 ms
+    carga tarjetas: 288 ms
+    pantalla esperó la carga: 225 ms
+    carga motor: 20 ms
+    carga ajustes: 6 ms
+    carga clases: 15 ms
+    carga biblioteca: 37 ms
+    carga tarjetas: 321 ms
+    pantalla esperó la carga: 245 ms
+    análisis palabras: 2217 ms
+    análisis oraciones: 2142 ms
+    análisis mapa: 123 ms
+    análisis glosario: 164 ms
+    análisis guias: 1214 ms
+    análisis ley: 135 ms
+    análisis autores: 367 ms
+    análisis resto: 443 ms
+    análisis total: texto 288 ms + análisis 6851 ms (383383 palabras)
+    carga biblioteca: 4 ms
+    carga motor: 10 ms
+    carga ajustes: 23 ms
+    carga clases: 41 ms
+    carga tarjetas: 280 ms
+    pantalla esperó la carga: 224 ms
+    análisis palabras: 1371 ms
+    análisis oraciones: 1562 ms
+    análisis mapa: 84 ms
+    análisis glosario: 142 ms
+    análisis guias: 320 ms
+    análisis ley: 561 ms
+    análisis autores: 444 ms
+    análisis resto: 429 ms
+    análisis total: texto 625 ms + análisis 4918 ms (90533 palabras)
+    carga biblioteca: 10 ms
+    carga ajustes: 17 ms
+    carga clases: 15 ms
+    carga motor: 13 ms
+    carga tarjetas: 230 ms
+    pantalla esperó la carga: 217 ms
+  Errores de Hilo en el registro: 1

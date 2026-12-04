@@ -1,0 +1,54 @@
+Applications Memory Usage (in Kilobytes):
+Uptime: 806165 Realtime: 806165
+
+** MEMINFO in pid 10188 [com.hilo.lector] **
+                   Pss  Private  Private     Swap      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap   111672   111600        0        0   114052   124924    90767    29359
+  Dalvik Heap    21412    21264        0        0    25628    40346    20189    20157
+ Dalvik Other     6716     3404        0        0    10608                           
+        Stack     1372     1372        0        0     1384                           
+       Ashmem        2        0        0        0        8                           
+    Other dev      152        0      152        0      364                           
+     .so mmap     5481      224     2176        0    47004                           
+    .jar mmap     2013        0       12        0    29048                           
+    .apk mmap      883        0       24        0    24336                           
+    .ttf mmap       99        0        0        0      248                           
+    .dex mmap    14060        4    14044        0    14160                           
+    .oat mmap       92        0        0        0     2420                           
+    .art mmap     7923     7464       12        0    20032                           
+   Other mmap      323       36       64        0     2940                           
+      Unknown     2367     2352        0        0     2864                           
+        TOTAL   174567   147720    16484        0   174567   165270   110956    49516
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    28740                          45660
+         Native Heap:   111600                         114052
+                Code:    16544                         123940
+               Stack:     1372                           1384
+            Graphics:        0                              0
+       Private Other:     5948
+              System:    10363
+             Unknown:                                   10060
+ 
+           TOTAL PSS:   174567            TOTAL RSS:   295096      TOTAL SWAP (KB):        0
+ 
+ Objects
+               Views:       11         ViewRootImpl:        1
+         AppContexts:        6           Activities:        1
+              Assets:       12        AssetManagers:        0
+       Local Binders:       19        Proxy Binders:       32
+       Parcel memory:        7         Parcel count:       28
+    Death Recipients:        1      OpenSSL Sockets:        0
+            WebViews:        0
+ 
+ SQL
+         MEMORY_USED:      273
+  PAGECACHE_OVERFLOW:      136          MALLOC_SIZE:      117
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b)          cache  Dbname
+         4     8184             37         4/20/3  /data/user/0/com.hilo.lector/databases/busqueda.db
